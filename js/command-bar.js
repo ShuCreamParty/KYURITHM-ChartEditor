@@ -25,7 +25,7 @@ function leaveCommandInput() {
 function showCommandStatus(msg) {
   const el = document.getElementById('cmdStatus');
   const lines = msg.split('\n');
-  el.textContent = lines.length > 1 ? `${lines[0]}（▴ で全文）` : lines[0];
+  el.textContent = lines.length > 1 ? `${lines[0]}（下に全文）` : lines[0];
   el.dataset.tooltip = el.scrollWidth > el.clientWidth || lines.length > 1 ? msg.slice(0, 400) : ''; // 切れて見えるときだけ、ホバーで全文
   el.classList.toggle('error', /^Error/.test(msg));
   if (lines.length > 1) setCommandLogOpen(true);
@@ -33,7 +33,7 @@ function showCommandStatus(msg) {
 
 function setCommandLogOpen(open) {
   document.getElementById('console-panel').classList.toggle('log-open', open);
-  document.getElementById('cmdLogToggle').textContent = open ? '▾' : '▴';
+  document.getElementById('cmdLogToggle').textContent = open ? '▴' : '▾'; // 履歴は入力欄の下に開く
   const terminal = document.getElementById('cmdTerminal');
   terminal.scrollTop = terminal.scrollHeight;
 }

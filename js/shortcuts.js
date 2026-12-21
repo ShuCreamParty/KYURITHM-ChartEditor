@@ -5,6 +5,7 @@
 // group: ヘルプでの見出し。id: ボタンの data-shortcut と結び付ける名前
 const SHORTCUTS = [
   { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止（最後まで再生した後は最初から）' },
+  { id: 'restart', group: '再生', keys: ['Shift+Space'], desc: '最初から再生（1 小節前から）' },
   { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる（プレビュー中）' },
   { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'プレビューをもう一度（プレビュー中）' },
   { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール（パレットの上から順）' },

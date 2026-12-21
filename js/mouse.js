@@ -443,6 +443,13 @@ window.addEventListener('keydown', (e) => {
   // 入力欄・モーダル・プレビュー・キー登録の最中は何もしない（判定は shortcuts.js の isEditorKeyBlocked にまとめてある）
   if (isEditorKeyBlocked()) return;
 
+  if (e.code === 'Space' && e.shiftKey) { // Shift+Space: 最初から再生（再生中でも最初からやり直す）
+    e.preventDefault();
+    if (isPlaying) stopPlay();
+    playFromStart();
+    return;
+  }
+
   if (e.code === 'Space') {
     e.preventDefault();
     if (isPlaying) {

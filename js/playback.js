@@ -6,7 +6,7 @@ function canStartPlayback() {
     return false;
   }
   if (!audioBuffer) {
-    alert("楽曲ファイルが設定されていません。\n右サイドバーの「設定・ファイル」から音源を選択してください。");
+    alert("楽曲ファイルが設定されていません。\n右上の「Select song」から楽曲を選んでください（ドロップでも読み込めます）。");
     return false;
   }
   if (errorListObjects.length > 0) {
@@ -18,17 +18,41 @@ function canStartPlayback() {
 
 // 最後まで再生して自動で止まったときの表示位置。そこから動かさずにもう一度再生したら、最初から再生する
 let playbackEndedScrollY = null;
+const PLAYBACK_END_TAIL_SEC = 1.0; // 音が鳴り終わってから自動で止めるまで
+
+// 楽曲の音が実際に鳴り終わる時刻（秒）。ファイルの最後に無音があると、ファイルの長さまで待つと「止まらない」ように見えるため
+const audibleEndCache = new WeakMap();
+function getAudibleEndSec() {
+  if (!audioBuffer) return null;
+  if (audibleEndCache.has(audioBuffer)) return audibleEndCache.get(audioBuffer);
+  const THRESHOLD = 0.003; // これより小さい音は無音とみなす（約 -50dB）
+  let lastIndex = 0;
+  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+    const data = audioBuffer.getChannelData(ch);
+    for (let i = data.length - 1; i > lastIndex; i--) {
+      if (Math.abs(data[i]) > THRESHOLD) { lastIndex = i; break; }
+    }
+  }
+  const sec = lastIndex > 0 ? lastIndex / audioBuffer.sampleRate : audioBuffer.duration;
+  audibleEndCache.set(audioBuffer, sec);
+  return sec;
+}
+
+// 再生を押したとき、最初から再生にするか（最後まで再生して止まったまま／判定線が曲の終わりより後ろ）
+function shouldRestartFromTop(judgeTick) {
+  if (playbackEndedScrollY !== null && Math.abs(scrollY - playbackEndedScrollY) < 2) return true;
+  const end = getAudibleEndSec();
+  return end !== null && judgeTick > 0 && tickToTime(judgeTick) + audioOffset >= end;
+}
 
 function playFromCurrent() {
   if (!canStartPlayback()) return;
-  if (playbackEndedScrollY !== null && scrollY === playbackEndedScrollY) {
-    playFromStart();
-    return;
-  }
 
   const effHeight = getEffectiveBarHeight();
   const currentJudgeTick = ((JUDGE_LINE_Y_OFFSET + scrollY) / effHeight) * BASE_TICKS;
-  if (currentJudgeTick < 0) {
+  if (shouldRestartFromTop(currentJudgeTick)) {
+    playFromStart();
+  } else if (currentJudgeTick < 0) {
     startPlayback(0, Math.min(-currentJudgeTick, BASE_TICKS * 2)); // 曲頭より手前にスクロールしていたら、その位置から前置きつきで再生（2小節より前なら2小節前から）
   } else {
     startPlayback(currentJudgeTick);
@@ -180,7 +204,7 @@ function updatePlayback() {
 
   draw();
 
-  if (songTime >= getAudioDuration()) {
+  if (songTime >= Math.min(getAudioDuration(), getAudibleEndSec() + PLAYBACK_END_TAIL_SEC)) {
     stopPlay();
     playbackEndedScrollY = scrollY; // 次の再生は最初から
   } else {
