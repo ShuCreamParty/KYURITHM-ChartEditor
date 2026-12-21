@@ -18,13 +18,15 @@
 
 - `index.html`: 画面の HTML。見た目は `css/editor.css`、動きは `js/` の各ファイル
 - `js/`: ビルドなしの普通の `<script>` で、`index.html` に書いた順に読み込む。すべてのファイルが同じグローバルの変数・関数を共有する（後のファイルが前のファイルの定数を使う）。ファイルを足したら `index.html` の読み込み順にも足す。`main.js` は初期化なので最後
-  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し（`buildChartData` が書き出す譜面を作る）／ `settings.js` 設定画面のタブとプレビューの設定 ／ `preview.js` プレビュー ／ `main.js` 初期化
+  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し（`buildChartData` が書き出す譜面を作る）／ `settings.js` 設定画面のタブとプレビューの設定 ／ `preview.js` プレビュー ／ `file-drop.js` ウィンドウへのファイルのドロップ（楽曲・譜面を見分けて今の読み込み関数を呼ぶ）／ `main.js` 初期化
   - 直すときは、関係するファイルだけを読む（全部を読まない）
   - 編集中の譜面と設定は localStorage、音源は IndexedDB に自動で保存する（`saveState` / `saveAudioBackup` / `saveEditorPrefs`）
   - 下のコンソールでコマンドを打てる（`ZOOM` `BPM` `DUP` `MOVE` `FLIP` `SPEC` `JUDGE` `HELP` など）。コマンドを足したら `HELP` の一覧にも足す
   - 譜面の書き出しは `exportData`
 - `.github/workflows/pages.yml`: `index.html` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する
-- 設定画面は左のタブで種類を選び、真ん中に中身を出す。スクロールしないで収まるようにし、説明の文は必要な項目だけに短く付ける
+- 見た目の決まり: 色は `css/editor.css` 先頭の変数（`--bg-*` `--text-*` `--accent` `--danger` など）だけを使う。差し色は青 1 色。ノーツの色（`NOTE_COLORS` とパレット左端の色バー）はゲームに合わせた別物なので変数にしない
+- 画面に説明文を常に出さない。補足は `title` のツールチップ（設定では「?」）に入れる
+- 設定画面は左のタブで種類を選び、どのタブも同じ幅・1 列。ON/OFF だけの設定はトグルスイッチ、複数の選択肢はセグメント
 - プレビュー: エディタの「プレビュー」で、ゲームの WebGL 版（`preview/`）に編集中の譜面を渡して動かす。始める前に基本の設定を出す（設定画面で出さないようにできる。初回の読み込みのときは必ず出す）
   - プレビューの設定（`PREVIEW_SETTING_DEFS`）はゲームの選曲画面の設定と同じ項目・範囲にする
   - ゲームとのやりとり（`PreviewBridge` の `StartPreview` / `StopPreview`、ゲームからの `window.kyurithmPreview.onEvent`、`preview/manifest.json` の形）は `js/preview.js` の先頭に書いてある。変えたらゲーム側も直す

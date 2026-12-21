@@ -96,15 +96,14 @@ function showNotification(message, duration = 3000) {
 }
 
 function updateAudioNameDisplays(fileName) {
-  const displayName = fileName || '未選択';
-  const modalText = document.getElementById('audioFileNameCurrent');
   const sidebarText = document.getElementById('sidebarAudioName');
-
-  if (modalText) modalText.textContent = `現在の楽曲: ${displayName}`;
   if (sidebarText) {
-    sidebarText.textContent = displayName;
-    sidebarText.title = displayName;
+    sidebarText.textContent = fileName || '楽曲を選択';
+    sidebarText.title = fileName || '';
+    sidebarText.classList.toggle('empty', !fileName);
   }
+  const removeBtn = document.getElementById('btnRemoveAudio');
+  if (removeBtn) removeBtn.disabled = !fileName; // 楽曲がないときは外せない
 }
 
 function buildEditorMeta() {
@@ -355,8 +354,7 @@ function applyExperimental(on) {
   document.body.classList.toggle('experimental-on', on);
   const btn = document.getElementById('experimentalToggle');
   if (btn) {
-    btn.textContent = `試験的機能: ${on ? 'ON' : 'OFF'}`;
-    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', String(on)); // トグルスイッチの見た目は CSS が aria-checked で切り替える
   }
 }
 

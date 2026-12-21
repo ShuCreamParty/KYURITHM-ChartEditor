@@ -155,7 +155,11 @@ function loadJsonData(e) {
       alert("JSONの読み込みに失敗しました: " + err.message);
     }
   };
-  reader.readAsText(file);
+  // 読み終わる（onload の処理が済む）まで待てるようにする（ドロップで譜面と楽曲を続けて読むときに使う）
+  return new Promise(resolve => {
+    reader.onloadend = () => resolve();
+    reader.readAsText(file);
+  });
 }
 
 function jumpToTick(targetTick) {
@@ -327,9 +331,12 @@ function checkErrors() {
   });
 
   errorCountEl.innerText = errorListObjects.length;
-  if (errorListObjects.length === 0) {
-    errorListEl.innerHTML = '<li style="color:#6b7280; cursor:default;">エラーはありません</li>';
-  } else {
+  // 0 件のときは静かに「✓ 0」だけ、1 件以上のときだけ赤くして一覧を出す
+  const hasErrors = errorListObjects.length > 0;
+  document.getElementById('error-panel').classList.toggle('has-errors', hasErrors);
+  document.getElementById('error-mark').textContent = hasErrors ? '⚠' : '✓';
+  document.getElementById('error-panel').title = hasErrors ? '項目を押すとその位置へ移動' : 'エラーなし';
+  if (hasErrors) {
     errorListObjects.forEach(err => {
       const li = document.createElement('li');
       li.innerText = err.reason;

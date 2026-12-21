@@ -10,6 +10,7 @@
 <body>
 
   <div id="toast-container"></div>
+  <div id="drop-overlay"><div class="drop-box">楽曲 / 譜面をドロップ</div></div>
 
   <div id="sidebar-left">
     <div class="palette-grid">
@@ -80,151 +81,127 @@
   </div>
 
   <div id="sidebar-right">
-    <div id="play-controls">
-      <button id="btnPlayCurrent" class="btn-primary" onclick="playFromCurrent()">再生</button>
-      <button id="btnPlayStart" class="btn-secondary" onclick="playFromStart()">最初から再生</button>
-      <button id="btnStop" class="btn-danger" onclick="stopPlay()" style="display: none;">停止</button>
+    <!-- 楽曲: 名前を押すと選択、× で外す -->
+    <div class="song-bar">
+      <button type="button" class="song-name" onclick="document.getElementById('audioFile').click()"
+        title="楽曲ファイルを選ぶ（ドロップでも読み込める）">
+        <span class="song-icon">♪</span><span id="sidebarAudioName" class="sidebar-audio-name">楽曲を選択</span>
+      </button>
+      <button type="button" id="btnRemoveAudio" class="icon-btn" onclick="removeAudio()" title="楽曲を外す" disabled>×</button>
+    </div>
+    <input type="file" id="audioFile" accept="audio/*" onchange="loadAudio(event)">
+    <input type="file" id="jsonFileInput" accept=".json" onchange="loadJsonData(event)">
+
+    <div class="file-actions">
+      <button type="button" class="btn-ghost" onclick="document.getElementById('jsonFileInput').click()"
+        title="譜面ファイルを読み込む（ドロップでも読み込める）">読込</button>
+      <button type="button" class="btn-ghost" onclick="saveTempData()" title="一時保存（Ctrl+S）">保存</button>
+      <button type="button" class="btn-ghost btn-export" onclick="exportData()" title="ゲーム用に出力（Ctrl+O）">出力</button>
+      <button type="button" class="btn-ghost btn-icon" onclick="openSettingsModal()" title="設定">⚙</button>
     </div>
 
-    <div class="control-item volume-control">
-      <div class="audio-label-row">
-        <label>楽曲音量</label>
-        <span id="sidebarAudioName" class="sidebar-audio-name" title="未選択">未選択</span>
+    <div id="play-controls">
+      <button id="btnPlayCurrent" class="btn-primary" onclick="playFromCurrent()" title="判定線の位置から再生（Space）">再生</button>
+      <div class="play-sub-row">
+        <button id="btnPlayStart" class="btn-soft" onclick="playFromStart()" title="2小節手前から再生">最初から</button>
+        <button id="btnPreview" class="btn-soft" onclick="openPreview()" title="ゲームの画面で確認する">プレビュー</button>
       </div>
-      <div class="range-number-row">
+      <button id="btnStop" class="btn-danger" onclick="stopPlay()" style="display: none;" title="停止（Space）">停止</button>
+    </div>
+
+    <div class="chart-basic">
+      <label class="field" title="譜面の基本 BPM">
+        <span>BPM</span>
+        <input type="number" id="bpmInput" value="120" step="0.1" onchange="invalidateBpmCache(); draw()">
+      </label>
+      <label class="field" title="曲の頭から譜面の 0 小節目までのずれ (ms)">
+        <span>Offset</span>
+        <input type="number" id="audioOffsetInput" value="0" step="10" onchange="updateAudioConfig()">
+      </label>
+    </div>
+
+    <div class="volume-group">
+      <div class="volume-row" title="エディタで鳴らす楽曲の音量">
+        <span class="volume-label">楽曲</span>
         <input type="range" id="audioVolume" min="0" max="100" step="1" value="100"
           oninput="syncAudioVolume(this.value)">
         <input type="number" id="audioVolumeNumber" min="0" max="100" step="1" value="100"
           oninput="syncAudioVolume(this.value)">
-        <span class="unit-text">%</span>
       </div>
-    </div>
-
-    <div class="control-item volume-control">
-      <label>ヒット音 音量</label>
-      <div class="range-number-row">
+      <div class="volume-row" title="エディタで鳴らすヒット音の音量（プレビューのタップ音は設定で変える）">
+        <span class="volume-label">ヒット音</span>
         <input type="range" id="hitsoundVolume" min="0" max="200" step="1" value="100"
           oninput="syncHitSoundVolume(this.value, true)">
         <input type="number" id="hitsoundVolumeNumber" min="0" max="200" step="1" value="100"
           oninput="syncHitSoundVolume(this.value, true)">
-        <span class="unit-text">%</span>
       </div>
     </div>
 
-    <div class="control-item">
-      <label>オフセット (ms)</label>
-      <input type="number" id="audioOffsetInput" value="0" step="10" onchange="updateAudioConfig()">
-    </div>
-
-    <div class="button-row">
-      <button class="btn-secondary" onclick="openSettingsModal()">設定</button>
-      <button class="btn-preview" id="btnPreview" onclick="openPreview()" title="ゲームの画面で確認する">プレビュー</button>
-    </div>
-
     <div id="error-panel">
-      <h4>エラー検出 <span id="error-count">0</span></h4>
-      <ul id="error-list">
-        <li style="color:#6b7280; cursor:default;">エラーはありません</li>
-      </ul>
+      <div class="error-head"><span class="error-mark" id="error-mark">✓</span> <span id="error-count">0</span></div>
+      <ul id="error-list"></ul>
     </div>
   </div>
-
   <div id="custom-context-menu"></div>
 
   <div id="modal-settings-overlay">
     <div id="modal-settings">
       <div class="modal-header">
         <h3>設定</h3>
-        <button class="expand-btn" onclick="closeSettingsModal()">✖</button>
+        <button class="expand-btn" onclick="closeSettingsModal()" title="閉じる（Esc）">✕</button>
       </div>
       <div class="settings-body">
         <nav class="settings-tabs">
-          <button type="button" class="settings-tab active" data-tab="file" onclick="selectSettingsTab('file')">楽曲・譜面</button>
-          <button type="button" class="settings-tab" data-tab="editor" onclick="selectSettingsTab('editor')">エディタ表示</button>
+          <button type="button" class="settings-tab active" data-tab="editor" onclick="selectSettingsTab('editor')">エディタ</button>
           <button type="button" class="settings-tab" data-tab="preview" onclick="selectSettingsTab('preview')">プレビュー</button>
           <button type="button" class="settings-tab" data-tab="previewView" onclick="selectSettingsTab('previewView')">プレビュー表示</button>
         </nav>
 
         <div class="settings-panels">
-          <section class="settings-panel active" data-panel="file">
-            <div class="settings-row">
-              <div class="settings-label">楽曲ファイル</div>
-              <div class="settings-control">
-                <div class="button-row">
-                  <button type="button" class="btn-secondary"
-                    onclick="document.getElementById('audioFile').click()">選択</button>
-                  <button type="button" class="btn-danger" onclick="removeAudio()">削除</button>
+          <section class="settings-panel active" data-panel="editor">
+            <div class="settings-list">
+              <div class="settings-row">
+                <div class="settings-label" title="再生するとこの倍率になる">譜面速度 (%)</div>
+                <div class="settings-control">
+                  <input type="number" id="hiSpeedInput" value="100" step="10" min="20" max="800"
+                    onchange="setHiSpeed(this.value)">
                 </div>
-                <input type="file" id="audioFile" accept="audio/*" onchange="loadAudio(event)">
-                <div id="audioFileNameCurrent" class="audio-current-name">現在の楽曲: 未選択</div>
               </div>
-            </div>
-            <div class="settings-row">
-              <div class="settings-label">基本 BPM</div>
-              <div class="settings-control">
-                <input type="number" id="bpmInput" value="120" step="0.1"
-                  onchange="invalidateBpmCache(); draw()">
-              </div>
-            </div>
-            <div class="settings-row">
-              <div class="settings-label">譜面ファイル</div>
-              <div class="settings-control">
-                <div class="button-row">
-                  <button type="button" class="btn-secondary"
-                    onclick="document.getElementById('jsonFileInput').click()">読み込み</button>
-                  <button type="button" class="btn-secondary" onclick="saveTempData()">一時保存</button>
-                  <button type="button" class="btn-success" onclick="exportData()">出力</button>
+              <div class="settings-row">
+                <div class="settings-label" title="まだ試している機能（ソフランなど）を使う">試験的機能</div>
+                <div class="settings-control">
+                  <button type="button" id="experimentalToggle" class="switch" role="switch" aria-checked="false"
+                    onclick="setExperimental(!experimentalEnabled)"><span class="switch-knob"></span></button>
                 </div>
-                <input type="file" id="jsonFileInput" accept=".json" onchange="loadJsonData(event)">
               </div>
             </div>
-            <div class="settings-row settings-row-danger">
-              <div class="settings-label">初期化</div>
-              <div class="settings-control">
-                <button type="button" class="btn-danger" onclick="resetChart()">譜面初期化</button>
-              </div>
-            </div>
-          </section>
-
-          <section class="settings-panel" data-panel="editor">
-            <div class="settings-row">
-              <div class="settings-label">譜面速度 (%)</div>
-              <div class="settings-control">
-                <input type="number" id="hiSpeedInput" value="100" step="10" min="20" max="800"
-                  onchange="setHiSpeed(this.value)">
-                <div class="setting-note">再生するとこの倍率になる</div>
-              </div>
-            </div>
-            <div class="settings-row">
-              <div class="settings-label">試験的機能</div>
-              <div class="settings-control">
-                <button type="button" id="experimentalToggle" class="btn-secondary"
-                  onclick="setExperimental(!experimentalEnabled)">試験的機能: OFF</button>
-              </div>
+            <div class="settings-footer">
+              <button type="button" class="btn-outline-danger" onclick="resetChart()"
+                title="譜面・楽曲・自動保存をすべて消す">譜面初期化</button>
             </div>
           </section>
 
           <section class="settings-panel" data-panel="preview">
-            <div id="previewBasicSettings" class="preview-settings-list"></div>
-            <div class="settings-row">
-              <div class="settings-label">開始前の設定画面</div>
-              <div class="settings-control">
-                <div class="segmented" id="previewAskToggle"></div>
+            <div class="settings-list">
+              <div id="previewBasicSettings" class="settings-list"></div>
+              <div class="settings-row">
+                <div class="settings-label" title="プレビューを押したとき、始める前に設定の画面を出す">開始前に設定を表示</div>
+                <div class="settings-control" id="previewAskToggle"></div>
               </div>
             </div>
           </section>
 
           <section class="settings-panel" data-panel="previewView">
-            <div id="previewDisplaySettings" class="preview-settings-grid"></div>
-            <div class="button-row preview-reset-row">
-              <button type="button" class="btn-secondary" onclick="resetPreviewSettings()">初期値に戻す</button>
+            <div id="previewDisplaySettings" class="settings-list"></div>
+            <div class="settings-footer">
+              <button type="button" class="btn-outline" onclick="resetPreviewSettings()"
+                title="このタブ（プレビュー表示）の設定だけを初期値に戻す">このタブを初期化</button>
             </div>
           </section>
         </div>
       </div>
     </div>
   </div>
-
   <!-- プレビューを始める前の設定（毎回出す。設定画面の「開始前の設定画面」で出さないようにできる） -->
   <div id="modal-preview-start-overlay">
     <div id="modal-preview-start">
@@ -270,13 +247,13 @@
         <button class="expand-btn" onclick="closeModalConsole()">✖</button>
       </div>
       <div id="modalCmdTerminal"
-        style="flex:1; font-family:monospace; font-size:12px; color:#00ff87; background:#0d0e12; padding:8px; border-radius:4px; overflow-y:auto; display:flex; flex-direction:column;"
+        style="flex:1; font-family:monospace; font-size:12px; color:var(--text-primary); background:var(--bg-base); padding:8px; border-radius:4px; overflow-y:auto; display:flex; flex-direction:column;"
         onclick="focusModalCmdInput()">
-        <div id="modalCmdLogsContainer" style="white-space:pre-wrap; color:#9ca3af;"></div>
+        <div id="modalCmdLogsContainer" style="white-space:pre-wrap; color:var(--text-secondary);"></div>
         <div class="cmd-input-line">
           <span>&gt;</span>
           <input type="text" id="modalCmdInput"
-            style="flex:1; background:transparent; border:none; color:#00ff87; font-family:monospace; outline:none;"
+            style="flex:1; background:transparent; border:none; color:var(--text-primary); font-family:monospace; outline:none;"
             onkeydown="handleModalCommand(event)">
         </div>
       </div>
@@ -349,6 +326,7 @@
   <script src="js/export.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/preview.js"></script>
+  <script src="js/file-drop.js"></script>
   <script src="js/main.js"></script>
 </body>
 
