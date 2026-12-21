@@ -98,7 +98,7 @@ function showNotification(message, duration = 3000) {
 function updateAudioNameDisplays(fileName) {
   const sidebarText = document.getElementById('sidebarAudioName');
   if (sidebarText) {
-    sidebarText.textContent = fileName || 'Select song';
+    sidebarText.textContent = fileName || '楽曲を選択';
     sidebarText.title = fileName || '';
     sidebarText.classList.toggle('empty', !fileName);
   }

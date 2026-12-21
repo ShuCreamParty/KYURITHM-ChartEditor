@@ -28,8 +28,8 @@
 - `.github/workflows/pages.yml`: `index.html` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する
 - 見た目の決まり: 色は `css/editor.css` 先頭の変数（`--bg-*` `--text-*` `--accent` `--danger` など）だけを使う。差し色は青 1 色。ノーツの色（`NOTE_COLORS` とパレット左端の色バー）はゲームに合わせた別物なので変数にしない
 - 画面に説明文を常に出さない。補足はツールチップ（`data-tooltip`。設定では「?」）に入れる。`tooltip.js` が出す（「?」と項目名はすぐ、ほかは少し待ってから）
-- サイドバーのボタン・見出しは短い英語（Load / Save / Export / Play / Restart / Preview / Command など）。設定の項目など、日本語の方が誤解のない所は日本語。青の塗りは Play だけにし、ほかのボタンは枠だけにする
-- 再生: 「Restart」（Shift+Space）は 1 小節前から。曲の音が鳴り終わったら（ファイルの最後の無音は待たない）自動で止まり、判定線が曲の終わりより後ろで再生すると最初から（`playback.js` の `getAudibleEndSec` / `shouldRestartFromTop`）
+- 表記は日本語（BPM / Offset など、英語の方が通じる所だけ英語）。青の塗りは「再生」だけにし、ほかのボタンは枠だけにする
+- 再生: 「最初から」（Shift+Space）は 1 小節前から。最後まで再生して自動で止まったあと、動かさずにもう一度再生すると最初から（`playback.js` の `playbackEndedScrollY`）
 - 設定画面は左のタブで種類を選び、どのタブも同じ幅・1 列。ON/OFF だけの設定はトグルスイッチ、複数の選択肢はセグメント
 - プレビュー: エディタの「プレビュー」で、ゲームの WebGL 版（`preview/`）に編集中の譜面を渡して動かす。始める前に基本の設定を出す（設定画面で出さないようにできる。初回の読み込みのときは必ず出す）
   - プレビューの設定（`PREVIEW_SETTING_DEFS`）はゲームの選曲画面の設定と同じ項目・範囲にする

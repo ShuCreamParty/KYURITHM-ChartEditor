@@ -55,7 +55,7 @@ body {
 body.playing-locked #sidebar-left,
 body.playing-locked #editor-container,
 body.playing-locked #sidebar-right > *:not(#play-controls),
-body.playing-locked #play-controls > *:not(#btnStop),
+body.playing-locked #play-controls .side-label,
 body.playing-locked #modal-settings-overlay {
   pointer-events: none !important;
   opacity: 0.65;
@@ -597,11 +597,6 @@ button.btn-success:hover {
   color: var(--text-primary);
 }
 
-#play-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
 #custom-context-menu {
   position: absolute;
@@ -1183,10 +1178,47 @@ button.btn-preview:hover {
   }
 }
 
-/* ===== 右サイドバー（縦を詰めて 1 行ずつ） ===== */
+/* ===== 右サイドバー（まとまりごとに小さな見出し。上から 楽曲 / 譜面ファイル / 再生 / プレビュー / 譜面 / 音量 / エラー） ===== */
+#sidebar-right {
+  gap: 0;
+}
+
+.side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.side-section:first-child {
+  padding-top: 0;
+}
+
+.side-section-grow {
+  flex: 1 1 auto; /* エラーが多いときは下へ伸ばす */
+  min-height: 0;
+  border-bottom: none;
+}
+
+.side-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* 楽曲: 入力欄のような 1 つの枠。× は枠の中の右端（楽曲があるときだけ） */
 .song-bar {
   display: flex;
-  gap: 4px;
+  align-items: stretch;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.song-bar:hover {
+  border-color: var(--accent-border);
 }
 
 .song-name {
@@ -1195,9 +1227,12 @@ button.btn-preview:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 8px 10px;
   text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 0;
   cursor: pointer;
-  border-color: var(--border-subtle);
 }
 
 .song-name:hover {
@@ -1212,36 +1247,39 @@ button.btn-preview:hover {
 #sidebar-right .sidebar-audio-name {
   flex: 1;
   max-width: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-primary);
 }
 
 #sidebar-right .sidebar-audio-name.empty {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
-.icon-btn {
+.song-remove {
   width: 30px;
   padding: 0;
-  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
   color: var(--text-secondary);
-  border-color: var(--border-subtle);
+  font-size: 14px;
+  cursor: pointer;
 }
 
-.icon-btn:hover:not(:disabled) {
+.song-remove:hover {
   color: var(--danger);
-  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
-.icon-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
+.song-remove:disabled {
+  display: none;
 }
 
 .file-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 30px 30px;
-  gap: 4px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
 }
 
 button.btn-ghost {
@@ -1255,36 +1293,49 @@ button.btn-ghost:hover {
   background: var(--bg-hover);
 }
 
-/* ⚙ と ? は枠なしのアイコン */
-button.btn-icon-plain {
-  padding: 0;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-}
-
-button.btn-icon-plain:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
-#play-controls button {
-  width: 100%;
-}
-
-.play-sub-row {
+/* 再生: 再生（青）を広く、最初からを横に。再生中は停止だけ */
+.play-row {
   display: flex;
   gap: 6px;
 }
 
-.play-sub-row button {
+.play-row button {
   flex: 1;
+  padding: 9px 0;
 }
 
+.play-row #btnPlayCurrent {
+  flex: 2;
+}
+
+button.btn-wide {
+  width: 100%;
+  padding: 8px 0;
+}
+
+/* 一番下: 設定とヘルプ */
+.side-footer {
+  display: flex;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+button.btn-footer {
+  flex: 1;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.btn-footer:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
 
 .chart-basic {
   display: grid;
@@ -1853,27 +1904,6 @@ kbd {
 #tooltip.show {
   opacity: 1;
   visibility: visible;
-}
-
-/* ===== サイドバーのまとまり（ファイル / 再生 / BPM・Offset / 音量 / エラー）。間に余白と薄い区切り線 ===== */
-#sidebar-right {
-  gap: 0;
-}
-
-#sidebar-right > .file-actions {
-  margin-top: 8px;
-}
-
-#sidebar-right > .side-group {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-/* エラー欄は自分の枠があるので、区切り線の代わりに余白だけ */
-#sidebar-right > #error-panel.side-group {
-  padding-top: 6px;
-  border-top: 1px solid var(--border-subtle);
 }
 
 .side-heading {
