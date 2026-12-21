@@ -1,0 +1,198 @@
+// 音量・元に戻す/やり直し・スライドの分岐
+
+function updateAudioConfig() {
+  const offsetMs = parseFloat(document.getElementById('audioOffsetInput').value) || 0;
+  audioOffset = offsetMs / 1000;
+  draw();
+}
+
+function syncHitSoundVolume(value, preview = false) {
+  const volume = Math.max(0, Math.min(200, Number(value) || 0));
+  document.getElementById('hitsoundVolume').value = volume;
+  document.getElementById('hitsoundVolumeNumber').value = volume;
+
+  // スライダー操作中に連続で鳴らないよう、操作が止まってから一度だけ確認音を鳴らす
+  if (preview && !isPlaying) {
+    clearTimeout(hitPreviewTimer);
+    hitPreviewTimer = setTimeout(() => playHitSound('tap'), 150);
+  }
+}
+
+function syncAudioVolume(value) {
+  const volume = Math.max(0, Math.min(100, Number(value) || 0));
+  document.getElementById('audioVolume').value = volume;
+  document.getElementById('audioVolumeNumber').value = volume;
+  if (musicGain) musicGain.gain.value = volume / 100;
+}
+
+function saveState() {
+  syncBranchNodes();
+  if (undoStack.length >= MAX_HISTORY) undoStack.shift();
+  undoStack.push(JSON.stringify(notes));
+  redoStack = [];
+  invalidateBpmCache();
+  queueMicrotask(triggerAutoSave);
+}
+
+const MAX_BRANCHES_PER_DIRECTION = 8;
+
+function getRootNote(note) {
+  let curr = note;
+  while (curr && curr.parentId) {
+    const parent = notes.find(n => n.id === curr.parentId);
+    if (!parent) break;
+    curr = parent;
+  }
+  return curr;
+}
+
+function getTreeNotes(node) {
+  let result = [node];
+  const children = notes.filter(n => n.parentId === node.id);
+  children.forEach(child => {
+    result = result.concat(getTreeNotes(child));
+  });
+  return result;
+}
+
+function getBranchCountForMid(parentId, midId, branchType) {
+  return notes.filter(n => n.parentId === parentId && n.parentMidId === midId && n.branchType === branchType).length;
+}
+
+function syncBranchNodes() {
+  notes.forEach(n => {
+    if (n.type === 'slide' && n.parentId && n.parentMidId) {
+      const parentNote = notes.find(p => p.id === n.parentId);
+      if (parentNote && parentNote.intermediates) {
+        const parentMid = parentNote.intermediates.find(m => m.id === n.parentMidId);
+        if (parentMid) {
+          if (n.branchType === 'end') {
+            n.startLane = parentMid.lane;
+            n.startWidth = parentMid.width;
+            n.startTick = parentMid.tick;
+          } else if (n.branchType === 'start') {
+            n.endLane = parentMid.lane;
+            n.endWidth = parentMid.width;
+            n.endTick = parentMid.tick;
+          }
+        }
+      }
+    }
+  });
+}
+
+function findSlideForMid(lane, tick) {
+  return notes.find(n => {
+    if (n.type !== 'slide') return false;
+    if (tick <= n.startTick || tick >= n.endTick) return false;
+    const state = getSlideStateAtTick(n, tick);
+    return lane >= state.lane - 3 && lane <= state.lane + state.width + 3;
+  });
+}
+
+function addBranch(parentSlide, midId, branchType) {
+  if (!parentSlide || !parentSlide.intermediates) return;
+  const mid = parentSlide.intermediates.find(m => m.id === midId);
+  if (!mid) return;
+
+  const currentCount = getBranchCountForMid(parentSlide.id, mid.id, branchType);
+  if (currentCount >= MAX_BRANCHES_PER_DIRECTION) {
+    alert(`1つの中間ノーツに追加できる${branchType === 'end' ? '終点' : '始点'}分岐は最大${MAX_BRANCHES_PER_DIRECTION}個までです。`);
+    return;
+  }
+
+  const split = parseInt(document.getElementById('splitSelect').value);
+  const minSpan = (BASE_TICKS / split);
+  const offsetLane = (currentCount + 1) * 2;
+
+  if (branchType === 'start' && mid.tick < minSpan) {
+    alert(`中間ノーツの時刻が早すぎるため、始点分岐を追加できません。最低でも ${minSpan} ticks の手前余白が必要です。`);
+    return;
+  }
+
+  saveState();
+
+  let newBranch;
+  if (branchType === 'end') {
+    const targetEndLane = Math.min(TOTAL_LANES - mid.width, Math.max(0, mid.lane + offsetLane));
+    newBranch = {
+      id: Date.now() + Math.random(),
+      type: 'slide',
+      parentId: parentSlide.id,
+      parentMidId: mid.id,
+      branchType: 'end',
+      startLane: mid.lane,
+      startWidth: mid.width,
+      startTick: mid.tick,
+      endLane: targetEndLane,
+      endWidth: mid.width,
+      endTick: mid.tick + minSpan,
+      intermediates: [],
+      sectionCurves: ['linear']
+    };
+  } else if (branchType === 'start') {
+    const targetStartLane = Math.max(0, Math.min(TOTAL_LANES - mid.width, mid.lane - offsetLane));
+    const targetStartTick = mid.tick - minSpan;
+    newBranch = {
+      id: Date.now() + Math.random(),
+      type: 'slide',
+      parentId: parentSlide.id,
+      parentMidId: mid.id,
+      branchType: 'start',
+      startLane: targetStartLane,
+      startWidth: mid.width,
+      startTick: targetStartTick,
+      endLane: mid.lane,
+      endWidth: mid.width,
+      endTick: mid.tick,
+      intermediates: [],
+      sectionCurves: ['linear']
+    };
+  }
+
+  if (newBranch) {
+    notes.push(newBranch);
+    selectedInfoList = [{
+      note: newBranch,
+      mode: 'part',
+      part: branchType === 'end' ? 'end' : 'start'
+    }];
+    draw();
+  }
+}
+
+function undo() {
+  if (undoStack.length === 0) return;
+  redoStack.push(JSON.stringify(notes));
+  notes = JSON.parse(undoStack.pop());
+  invalidateBpmCache();
+  triggerAutoSave();
+  selectedInfoList = [];
+  draw();
+}
+
+function redo() {
+  if (redoStack.length === 0) return;
+  undoStack.push(JSON.stringify(notes));
+  notes = JSON.parse(redoStack.pop());
+  invalidateBpmCache();
+  triggerAutoSave();
+  selectedInfoList = [];
+  draw();
+}
+
+let redStripePattern = null;
+function initRedPattern() {
+  const p = document.createElement('canvas');
+  p.width = 16; p.height = 16;
+  const pctx = p.getContext('2d');
+  pctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+  pctx.fillRect(0, 0, 16, 16);
+  pctx.strokeStyle = 'rgba(239, 68, 68, 0.95)';
+  pctx.lineWidth = 3;
+  pctx.beginPath();
+  pctx.moveTo(-4, 20); pctx.lineTo(20, -4);
+  pctx.moveTo(4, 28); pctx.lineTo(28, 4);
+  pctx.stroke();
+  redStripePattern = ctx.createPattern(p, 'repeat');
+}

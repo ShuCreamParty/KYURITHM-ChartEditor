@@ -16,7 +16,10 @@
 
 ## 構成
 
-- `index.html`: エディタ本体。HTML・CSS（`<style>`）・JavaScript（`<script>`）が1ファイルに入っている
+- `index.html`: 画面の HTML。見た目は `css/editor.css`、動きは `js/` の各ファイル
+- `js/`: ビルドなしの普通の `<script>` で、`index.html` に書いた順に読み込む。すべてのファイルが同じグローバルの変数・関数を共有する（後のファイルが前のファイルの定数を使う）。ファイルを足したら `index.html` の読み込み順にも足す。`main.js` は初期化なので最後
+  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し ／ `main.js` 初期化
+  - 直すときは、関係するファイルだけを読む（全部を読まない）
   - 編集中の譜面と設定は localStorage、音源は IndexedDB に自動で保存する（`saveState` / `saveAudioBackup` / `saveEditorPrefs`）
   - 下のコンソールでコマンドを打てる（`ZOOM` `BPM` `DUP` `MOVE` `FLIP` `SPEC` `JUDGE` `HELP` など）。コマンドを足したら `HELP` の一覧にも足す
   - 譜面の書き出しは `exportData`

@@ -1,0 +1,505 @@
+// 譜面とミニマップの描画
+
+function draw() {
+  syncBranchNodes();
+  checkErrors();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
+  const laneWidth = laneAreaWidth / TOTAL_LANES;
+  const split = parseInt(document.getElementById('splitSelect').value);
+  const totalBars = getTotalChartBars();
+  const effHeight = getEffectiveBarHeight();
+
+  for (let i = 0; i < TOTAL_LANES; i++) {
+    const isSide = (i < 8 || i >= 24);
+    ctx.fillStyle = isSide ? '#1f1832' : '#0b0d16';
+    ctx.fillRect(LANE_OFFSET_X + i * laneWidth, 0, laneWidth, canvas.height);
+
+    ctx.strokeStyle = (i % 4 === 0) ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = (i % 4 === 0) ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(LANE_OFFSET_X + i * laneWidth, 0);
+    ctx.lineTo(LANE_OFFSET_X + i * laneWidth, canvas.height);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#4f46e5';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(LANE_OFFSET_X + 8 * laneWidth, 0);
+  ctx.lineTo(LANE_OFFSET_X + 8 * laneWidth, canvas.height);
+  ctx.moveTo(LANE_OFFSET_X + 24 * laneWidth, 0);
+  ctx.lineTo(LANE_OFFSET_X + 24 * laneWidth, canvas.height);
+  ctx.stroke();
+
+  // 小節線と分割線。小節の長さは拍子で変わり、分割線はどの小節も頭から 1小節(4/4)÷分割数 の刻みで引く
+  const gridStep = BASE_TICKS / split;
+  const topTick = ((canvas.height + 10 + scrollY) / effHeight) * BASE_TICKS;
+  const bottomTick = ((scrollY - 10) / effHeight) * BASE_TICKS;
+  forEachBar(Math.min(totalBars * BASE_TICKS, topTick), (barStart, barNumber, barLength) => {
+    if (barStart + barLength < bottomTick) return;
+    for (let tick = barStart; tick < barStart + barLength - 1e-6; tick += gridStep) {
+      const y = canvas.height - ((tick / BASE_TICKS) * effHeight - scrollY);
+      if (y < -10 || y > canvas.height + 10) continue;
+
+      const isMainBar = (tick === barStart);
+
+      ctx.strokeStyle = isMainBar ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = isMainBar ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(LANE_OFFSET_X, y);
+      ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, y);
+      ctx.stroke();
+
+      if (isMainBar) {
+        ctx.fillStyle = '#9ca3af';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${barNumber}`, LANE_OFFSET_X - 6, y + 4);
+        ctx.textAlign = 'left';
+      }
+    }
+  });
+
+  if (audioBuffer) {
+    const audioEndTick = timeToTick(Math.max(0, getAudioDuration() - audioOffset));
+    const endY = canvas.height - ((audioEndTick / BASE_TICKS) * effHeight - scrollY);
+
+    if (endY >= 0 && endY <= canvas.height) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.fillRect(LANE_OFFSET_X, 0, laneAreaWidth, Math.min(canvas.height, endY));
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 5]);
+      for (let hatchY = 0; hatchY < Math.min(canvas.height, endY); hatchY += 10) {
+        ctx.beginPath();
+        ctx.moveTo(LANE_OFFSET_X, hatchY);
+        ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, hatchY);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (endY >= 0 && endY <= canvas.height) {
+      ctx.save();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.moveTo(LANE_OFFSET_X, endY);
+      ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, endY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(LANE_OFFSET_X, endY - 4);
+      ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, endY - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('END OF AUDIO', LANE_OFFSET_X + 6, endY - 8);
+      ctx.restore();
+    }
+  }
+
+  notes.filter(n => n.type === 'bpm').forEach(note => {
+    const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+    if (y < -10 || y > canvas.height + 10) return;
+
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 4]);
+    ctx.beginPath();
+    ctx.moveTo(LANE_OFFSET_X, y);
+    ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#f97316';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`BPM: ${note.bpm || parseFloat(document.getElementById('bpmInput').value)}`, LANE_OFFSET_X + 6, y - 4);
+
+    if (selectedInfoList.some(s => s.note === note)) {
+      ctx.strokeStyle = FRAME_COLOR;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(LANE_OFFSET_X, y - 4, laneAreaWidth, 8);
+    }
+  });
+
+  // 拍子変更線（文字は BPM線と重ならないよう右端に出す）
+  notes.filter(n => n.type === 'signature').forEach(note => {
+    const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+    if (y < -10 || y > canvas.height + 10) return;
+
+    ctx.strokeStyle = SIGNATURE_LINE_COLOR;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(LANE_OFFSET_X, y);
+    ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = SIGNATURE_LINE_COLOR;
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`拍子: ${note.numerator}/${note.denominator}`, LANE_OFFSET_X + laneAreaWidth - 6, y - 4);
+    ctx.textAlign = 'left';
+
+    if (selectedInfoList.some(s => s.note === note)) {
+      ctx.strokeStyle = FRAME_COLOR;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(LANE_OFFSET_X, y - 4, laneAreaWidth, 8);
+    }
+  });
+
+  // ノーツを描く。ゲーム（NoteManager.ApplyNoteStyle）と同じ見た目にする
+  //   角を太さの 0.35 倍の半径で丸め、内側に太さの 0.2 倍の縁を付ける。縁の色は上（奥側）が白、下（手前側）が黒
+  //   plain: 角を丸めず縁も付けないただの板（スライドの中間ノーツ）
+  function drawNoteBody(x, y, w, h, color, plain = false) {
+    ctx.save();
+    if (plain) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+      ctx.restore();
+      return;
+    }
+
+    const radius = Math.min(h * NOTE_STYLE.cornerRadius, w / 2);
+    const border = Math.min(h * NOTE_STYLE.outlineWidth, w / 2);
+    const outline = ctx.createLinearGradient(0, y, 0, y + h);
+    outline.addColorStop(0, '#ffffff');
+    outline.addColorStop(1, '#000000');
+    ctx.fillStyle = outline;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+
+    if (w > border * 2 && h > border * 2) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x + border, y + border, w - border * 2, h - border * 2, Math.max(0, radius - border));
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  const renderOrder = ['slide', 'tap', 'hold'];
+
+  renderOrder.forEach(type => {
+    notes.filter(n => n.type === type).forEach(note => {
+      if (note.type === 'slide' && note.endTick <= note.startTick) return;
+
+      const isSel = selectedInfoList.some(s => s.note === note);
+      const selItem = selectedInfoList.find(s => s.note === note);
+
+      if (type === 'tap') {
+        const x = LANE_OFFSET_X + note.lane * laneWidth;
+        const w = note.width * laneWidth;
+        const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+        const h = NOTE_STYLE.thickness;
+
+        drawNoteBody(x, y - h / 2, w, h, NOTE_COLORS.tap);
+        if (isSel) drawHandleUI(x, y - h / 2, w, h);
+      }
+      else if (type === 'hold') {
+        const x = LANE_OFFSET_X + note.lane * laneWidth;
+        const w = note.width * laneWidth;
+        const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+        const h = NOTE_STYLE.thickness * NOTE_STYLE.holdRatio;
+
+        drawNoteBody(x, y - h / 2, w, h, NOTE_COLORS.hold);
+        if (isSel) drawHandleUI(x, y - h / 2, w, h);
+      }
+      else if (type === 'slide') {
+        const nodes = [
+          { lane: note.startLane, width: note.startWidth, tick: note.startTick },
+          ...(note.intermediates || []),
+          { lane: note.endLane, width: note.endWidth, tick: note.endTick }
+        ].sort((a, b) => a.tick - b.tick);
+
+        const sectionCurves = note.sectionCurves || [];
+
+        ctx.fillStyle = NOTE_COLORS.slideBody;
+        ctx.beginPath();
+
+        for (let i = 0; i < nodes.length - 1; i++) {
+          const n0 = nodes[i], n1 = nodes[i + 1];
+          const x0L = LANE_OFFSET_X + n0.lane * laneWidth;
+          const y0 = canvas.height - ((n0.tick / BASE_TICKS) * effHeight - scrollY);
+          const x1L = LANE_OFFSET_X + n1.lane * laneWidth;
+          const y1 = canvas.height - ((n1.tick / BASE_TICKS) * effHeight - scrollY);
+          const curveType = sectionCurves[i] || 'linear';
+
+          if (i === 0) ctx.moveTo(x0L, y0);
+
+          // 制御点の y を中点にすると、レーン位置が時間の2次式になり getSlideStateAtTick と同じ形になる
+          const yMid = (y0 + y1) / 2;
+          if (curveType === 'linear') {
+            ctx.lineTo(x1L, y1);
+          } else if (curveType === 'in_curve') {
+            ctx.quadraticCurveTo(x1L, yMid, x1L, y1);
+          } else if (curveType === 'out_curve') {
+            ctx.quadraticCurveTo(x0L, yMid, x1L, y1);
+          }
+        }
+
+        for (let i = nodes.length - 2; i >= 0; i--) {
+          const n0 = nodes[i], n1 = nodes[i + 1];
+          const x0R = LANE_OFFSET_X + (n0.lane + n0.width) * laneWidth;
+          const y0 = canvas.height - ((n0.tick / BASE_TICKS) * effHeight - scrollY);
+          const x1R = LANE_OFFSET_X + (n1.lane + n1.width) * laneWidth;
+          const y1 = canvas.height - ((n1.tick / BASE_TICKS) * effHeight - scrollY);
+          const curveType = sectionCurves[i] || 'linear';
+
+          if (i === nodes.length - 2) ctx.lineTo(x1R, y1);
+
+          const yMid = (y0 + y1) / 2;
+          if (curveType === 'linear') {
+            ctx.lineTo(x0R, y0);
+          } else if (curveType === 'in_curve') {
+            ctx.quadraticCurveTo(x1R, yMid, x0R, y0);
+          } else if (curveType === 'out_curve') {
+            ctx.quadraticCurveTo(x0R, yMid, x0R, y0);
+          }
+        }
+
+        ctx.closePath();
+        ctx.fill();
+
+        nodes.forEach((nd, idx) => {
+          const nx = LANE_OFFSET_X + nd.lane * laneWidth;
+          const nw = nd.width * laneWidth;
+          const ny = canvas.height - ((nd.tick / BASE_TICKS) * effHeight - scrollY);
+          const isMid = idx > 0 && idx < nodes.length - 1;
+
+          const isBranchConnectEnd =
+            (note.parentId && note.parentMidId) &&
+            ((note.branchType === 'end' && idx === 0) || (note.branchType === 'start' && idx === nodes.length - 1));
+
+          if (isBranchConnectEnd) return;
+
+          const isNoJudgeMid = isMid && nd.noJudge;
+          const h = isMid ? NOTE_STYLE.thickness * NOTE_STYLE.slideMidRatio : NOTE_STYLE.thickness;
+
+          if (isNoJudgeMid) {
+            // 判定なしの中間はゲームでは表示しない。エディタでは編集できるよう、ふつうの中間と同じ細さの破線を描く
+            ctx.save();
+            ctx.strokeStyle = NOTE_COLORS.slideMidNoJudge;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(nx + nw, ny);
+            ctx.stroke();
+            ctx.restore();
+          } else if (isMid) {
+            drawNoteBody(nx, ny - h / 2, nw, h, NOTE_COLORS.slideMid, true);
+          } else {
+            drawNoteBody(nx, ny - h / 2, nw, h, NOTE_COLORS.slide);
+          }
+
+          if (isSel && selItem.mode === 'part') {
+            if (idx === 0 && selItem.part === 'start') drawHandleUI(nx, ny - h / 2, nw, h);
+            if (idx === nodes.length - 1 && selItem.part === 'end') drawHandleUI(nx, ny - h / 2, nw, h);
+            if (isMid && selItem.part === 'mid' && selItem.midId === nd.id) drawHandleUI(nx, ny - h / 2, nw, h);
+          }
+        });
+
+        if (isSel && selItem.mode === 'all') drawAllFrame(note);
+      }
+    });
+  });
+
+  if (redStripePattern) {
+    ctx.fillStyle = redStripePattern;
+    overlapErrorRects.forEach(rect => {
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    });
+  }
+
+  const judgeY = canvas.height - JUDGE_LINE_Y_OFFSET;
+  ctx.strokeStyle = '#f43f5e';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(0, judgeY);
+  ctx.lineTo(canvas.width, judgeY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#f43f5e';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('JUDGE', 8, judgeY - 6);
+
+  if (selectionBox.active) {
+    const rx = Math.min(selectionBox.startX, selectionBox.currentX);
+    const ry = Math.min(selectionBox.startY, selectionBox.currentY);
+    const rw = Math.abs(selectionBox.currentX - selectionBox.startX);
+    const rh = Math.abs(selectionBox.currentY - selectionBox.startY);
+
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(rx, ry, rw, rh);
+  }
+
+  ctx.fillStyle = '#11131c';
+  ctx.fillRect(0, 0, canvas.width, HEADER_HEIGHT);
+  ctx.strokeStyle = '#2d3145';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, HEADER_HEIGHT);
+  ctx.lineTo(canvas.width, HEADER_HEIGHT);
+  ctx.stroke();
+
+  ctx.fillStyle = '#9ca3af';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < TOTAL_LANES; i++) {
+    ctx.fillText(`${i}`, LANE_OFFSET_X + (i + 0.5) * laneWidth, 16);
+  }
+  ctx.textAlign = 'left';
+
+  drawMinimap();
+}
+
+function drawMinimap() {
+  mCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+  const mW = minimapCanvas.width;
+  const mH = minimapCanvas.height;
+
+  mCtx.fillStyle = '#0b0d14';
+  mCtx.fillRect(0, 0, mW, mH);
+
+  const totalChartTicks = getMinimapTotalTicks();
+  const effHeight = getEffectiveBarHeight();
+  const currentJudgeTick = ((JUDGE_LINE_Y_OFFSET + scrollY) / effHeight) * BASE_TICKS;
+
+  const cameraRatio = Math.max(0, Math.min(1, currentJudgeTick / totalChartTicks));
+
+  notes.forEach(n => {
+    const tick = n.tick !== undefined ? n.tick : n.startTick;
+    const endT = n.endTick !== undefined ? n.endTick : tick;
+    const l = n.lane !== undefined ? n.lane : (n.startLane !== undefined ? n.startLane : 0);
+    const w = n.width !== undefined ? n.width : (n.startWidth !== undefined ? n.startWidth : TOTAL_LANES);
+
+    const ny = mH - (tick / totalChartTicks) * mH;
+    const nh = Math.max(2, ((endT - tick) / totalChartTicks) * mH);
+    const nx = (l / TOTAL_LANES) * mW;
+    const nw = Math.max(2, (w / TOTAL_LANES) * mW);
+
+    if (n.type === 'tap') mCtx.fillStyle = NOTE_COLORS.tap;
+    else if (n.type === 'hold') mCtx.fillStyle = NOTE_COLORS.hold;
+    else if (n.type === 'slide') mCtx.fillStyle = 'rgb(0, 255, 255)';
+    else if (n.type === 'bpm') mCtx.fillStyle = '#f97316';
+    else if (n.type === 'signature') mCtx.fillStyle = SIGNATURE_LINE_COLOR;
+
+    mCtx.fillRect(nx, ny - nh, nw, Math.max(2, nh));
+  });
+
+  const camBoxY = (1 - cameraRatio) * mH - 8;
+  mCtx.strokeStyle = '#ff007f';
+  mCtx.lineWidth = 1.5;
+  mCtx.strokeRect(1, Math.max(0, Math.min(mH - 16, camBoxY)), mW - 2, 16);
+}
+
+// ミニマップの縦幅は編集範囲(最低100小節)ではなく、楽曲の長さ・最後のノーツまでに合わせる
+function getMinimapTotalTicks() {
+  let maxTick = 0;
+  notes.forEach(n => {
+    const t = n.endTick !== undefined ? n.endTick : (n.tick !== undefined ? n.tick : n.startTick);
+    if (t > maxTick) maxTick = t;
+  });
+  if (audioBuffer) {
+    maxTick = Math.max(maxTick, timeToTick(Math.max(0, getAudioDuration() - audioOffset)));
+  }
+  return Math.max(BASE_TICKS * 4, maxTick + BASE_TICKS);
+}
+
+let isMinimapDragging = false;
+
+function jumpToMinimapPosition(e) {
+  const rect = minimapCanvas.getBoundingClientRect();
+  const mouseY = e.clientY - rect.top;
+  const clickRatio = Math.max(0, Math.min(1, 1 - (mouseY / rect.height)));
+  jumpToTick(clickRatio * getMinimapTotalTicks());
+}
+
+function handleMinimapMouseDown(e) {
+  if (isPlaying || e.button !== 0) return;
+  e.preventDefault();
+  isMinimapDragging = true;
+  jumpToMinimapPosition(e);
+}
+
+window.addEventListener('mousemove', (e) => {
+  if (isMinimapDragging) jumpToMinimapPosition(e);
+});
+window.addEventListener('mouseup', () => {
+  isMinimapDragging = false;
+});
+
+function drawHandleUI(x, y, w, h) {
+  ctx.strokeStyle = FRAME_COLOR;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
+
+  const radius = 6;
+  const cy = y + h / 2;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = FRAME_COLOR;
+  ctx.lineWidth = 2;
+
+  ctx.beginPath(); ctx.arc(x - 2, cy, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + w + 2, cy, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+function drawAllFrame(note) {
+  const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
+  const laneWidth = laneAreaWidth / TOTAL_LANES;
+
+  const root = getRootNote(note);
+  const tree = getTreeNotes(root);
+
+  if (note !== tree[0]) return;
+
+  let allNodes = [];
+  tree.forEach(tn => {
+    if (tn.type === 'slide') {
+      allNodes.push({ lane: tn.startLane, width: tn.startWidth, tick: tn.startTick });
+      allNodes.push({ lane: tn.endLane, width: tn.endWidth, tick: tn.endTick });
+      if (tn.intermediates) {
+        tn.intermediates.forEach(m => allNodes.push({ lane: m.lane, width: m.width, tick: m.tick }));
+      }
+    } else {
+      allNodes.push({ lane: tn.lane, width: tn.width, tick: tn.startTick !== undefined ? tn.startTick : tn.tick });
+      if (tn.endTick !== undefined) {
+        allNodes.push({ lane: tn.lane, width: tn.width, tick: tn.endTick });
+      }
+    }
+  });
+
+  if (allNodes.length === 0) return;
+
+  const minL = Math.min(...allNodes.map(nd => nd.lane));
+  const maxR = Math.max(...allNodes.map(nd => nd.lane + nd.width));
+  const minTick = Math.min(...allNodes.map(nd => nd.tick));
+  const maxTick = Math.max(...allNodes.map(nd => nd.tick));
+
+  const effHeight = getEffectiveBarHeight();
+  const sy = canvas.height - ((minTick / BASE_TICKS) * effHeight - scrollY);
+  const ey = canvas.height - ((maxTick / BASE_TICKS) * effHeight - scrollY);
+
+  const x = LANE_OFFSET_X + minL * laneWidth - 6;
+  const w = (maxR - minL) * laneWidth + 12;
+  const y = ey - 8;
+  const h = (sy - ey) + 16;
+
+  ctx.strokeStyle = FRAME_COLOR;
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(x, y, w, h);
+}
