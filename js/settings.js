@@ -9,7 +9,7 @@ function selectSettingsTab(name) {
 // 項目・範囲・刻み・初期値はゲームの選曲画面の設定（MusicSelectManager）と PlayPreset.Beginner に合わせる。
 // ゲームの設定を増やしたら、ここと、ゲーム側でプレビューの設定を受け取る所にも足す
 //   kind: 'steps'（刻みボタン。steps は刻みの小さい順）/ 'choice'（選択肢 options: [値, 表示]）
-//   group: 'basic'（開始前の画面と「プレビュー」タブ）/ 'view'（「プレビュー表示」タブ）
+//   group: 'basic'（開始前の画面と「プレビュー」タブ）/ 'input'（「プレビュー」タブのキー設定）/ 'view'（「プレビュー表示」タブ）
 //   tip: 補足。画面には出さず、ラベル横の「?」のツールチップで見せる（必要な項目だけ）
 //   ON/OFF だけの項目（options: ON_OFF）はトグルスイッチ、それ以外の選択肢はセグメントで出す
 const PREVIEW_SETTINGS_KEY = 'kyurithm_preview_settings';
@@ -24,6 +24,8 @@ const PREVIEW_SETTING_DEFS = [
     unit: 'ms', sign: true, tip: '曲とノーツのずれを直す。音が遅れて聞こえるなら +' },
   { key: 'judgeOffsetMs', label: '判定タイミング', group: 'basic', kind: 'steps', def: 0, min: -100, max: 100, steps: [1, 10],
     unit: 'ms', sign: true, tip: '見た目はそのままで判定だけずらす。LATE が多いなら +' },
+  { key: 'keyDivision', label: '分割', group: 'input', kind: 'choice', def: 8,
+    options: [[4, '4'], [8, '8'], [16, '16']], tip: 'テストプレイで 32 レーンをいくつのキーに分けるか（1 キーで 32÷分割 レーン）' },
 
   { key: 'showFastLate', label: 'FAST/LATE', tip: '早押し・遅押しの表示', group: 'view', kind: 'choice', def: true, options: ON_OFF },
   { key: 'tapSoundVolume', label: 'タップ音（ゲーム）', tip: 'プレビューのゲームで叩いたときの音。エディタのヒット音とは別', group: 'view', kind: 'steps', def: 100, min: 0, max: 100, steps: [10], unit: '%' },
@@ -40,7 +42,6 @@ const PREVIEW_SETTING_DEFS = [
   { key: 'noteThickness', label: 'ノーツの太さ', group: 'view', kind: 'steps', def: 100, min: 10, max: 100, steps: [10], unit: '%' },
 ];
 
-let previewSettings = loadPreviewSettings();
 
 function getPreviewSettingDef(key) {
   return PREVIEW_SETTING_DEFS.find(d => d.key === key);
@@ -58,6 +59,7 @@ function loadPreviewSettings() {
   PREVIEW_SETTING_DEFS.forEach(d => {
     result[d.key] = normalizePreviewValue(d, saved[d.key]);
   });
+  result.keyBindings = normalizeKeyBindings(saved.keyBindings);
   return result;
 }
 
@@ -80,6 +82,7 @@ function normalizePreviewValue(def, value) {
 }
 
 function setPreviewSetting(key, value) {
+  if (key === 'keyDivision') keyCaptureIndex = -1; // 枠の数が変わるので入力待ちをやめる
   previewSettings[key] = normalizePreviewValue(getPreviewSettingDef(key), value);
   savePreviewSettings();
   renderPreviewSettings();
@@ -97,7 +100,7 @@ function setPreviewAskBeforeStart(on) {
 
 function resetPreviewSettings() {
   if (!confirm('プレビュー表示の設定を初期値に戻しますか？')) return;
-  PREVIEW_SETTING_DEFS.filter(d => d.group === 'view').forEach(d => { previewSettings[d.key] = d.def; });
+  PREVIEW_SETTING_DEFS.filter(d => d.group === 'view').forEach(d => { previewSettings[d.key] = d.def; }); // キー設定は「初期キーに戻す」で別に戻す
   savePreviewSettings();
   renderPreviewSettings();
 }
@@ -144,6 +147,8 @@ function renderPreviewSettings() {
   document.getElementById('previewBasicSettings').innerHTML = basicHtml;
   document.getElementById('previewPopupSettings').innerHTML = basicHtml;
   document.getElementById('previewDisplaySettings').innerHTML = view.map(d => previewSettingHtml(d, true)).join('');
+  const input = PREVIEW_SETTING_DEFS.filter(d => d.group === 'input');
+  document.getElementById('previewInputSettings').innerHTML = input.map(d => previewSettingHtml(d, true)).join('') + keyBindingRowHtml();
   const ask = previewSettings.askBeforeStart;
   document.getElementById('previewAskToggle').innerHTML = switchHtml(ask, `setPreviewAskBeforeStart(${!ask})`);
 }
@@ -158,4 +163,143 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.getElementById('modal-settings-overlay').style.display === 'flex') closeSettingsModal();
 });
 
+
+// ===== テストプレイのキー割り当て =====
+// 32 レーンを分割数で均等に分け、左から順に 1 キーずつ受け持つ（ゲームの InputManager の testKeys / lanesPerKey と同じ考え方）。
+// キーは KeyboardEvent.code（キーボードの配列に左右されない名前。例: KeyA / Semicolon）で持つ。分割数ごとに保存する
+const DEFAULT_KEY_BINDINGS = {
+  4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],
+  8: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
+  // 16 は上下 2 段を 1 本の指で受け持つ並び（各列の上の段が左のレーン）
+  16: ['KeyQ', 'KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyR', 'KeyF',
+       'KeyU', 'KeyJ', 'KeyI', 'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon'],
+};
+// 割り当てられないキー: Esc（取り消し）と F キー（ゲームの運営用キー F1/F5/F8/F9/F12 と重なる）
+const RESERVED_KEY_CODE = /^(Escape|F\d+)$/;
+const KEY_LABELS = {
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', BracketLeft: '[', BracketRight: ']',
+  Minus: '-', Equal: '=', Backquote: '`', Space: 'Space', Enter: 'Enter', Tab: 'Tab', Backspace: 'BS',
+  ShiftLeft: 'LShift', ShiftRight: 'RShift', ControlLeft: 'LCtrl', ControlRight: 'RCtrl', AltLeft: 'LAlt', AltRight: 'RAlt',
+  ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+};
+
+let keyCaptureIndex = -1; // 入力待ちのキー枠（-1 なら待っていない）
+
+function normalizeKeyBindings(saved) {
+  const result = {};
+  Object.keys(DEFAULT_KEY_BINDINGS).forEach(division => {
+    const list = saved && Array.isArray(saved[division]) ? saved[division] : null;
+    const valid = list && list.length === Number(division) && list.every(c => typeof c === 'string' && c)
+      && new Set(list).size === list.length; // 数が合わない・重複があるなら初期値に
+    result[division] = valid ? list.slice() : DEFAULT_KEY_BINDINGS[division].slice();
+  });
+  return result;
+}
+
+function currentKeyCodes() {
+  return previewSettings.keyBindings[previewSettings.keyDivision];
+}
+
+function keyLabel(code) {
+  if (KEY_LABELS[code]) return KEY_LABELS[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^Numpad/.test(code)) return 'N' + code.slice(6);
+  return code;
+}
+
+// キー k が受け持つレーン（0 始まり）。分割数は TOTAL_LANES を割り切れるものだけ（4 / 8 / 16）
+function keyLaneRange(k, division) {
+  const per = TOTAL_LANES / division;
+  return { firstLane: k * per, laneCount: per };
+}
+
+function keyBindingRowHtml() {
+  const division = previewSettings.keyDivision;
+  const caps = currentKeyCodes().map((code, k) => {
+    const { firstLane, laneCount } = keyLaneRange(k, division);
+    const waiting = k === keyCaptureIndex;
+    return `<button type="button" class="keycap${waiting ? ' waiting' : ''}" onclick="startKeyCapture(${k})"
+      title="レーン ${firstLane}〜${firstLane + laneCount - 1}（押して次のキーで変更、Esc で取り消し）">${waiting ? '…' : keyLabel(code)}</button>`;
+  }).join('');
+  return `<div class="settings-row"><div class="settings-label">キー<span class="tip" title="枠を押してから割り当てたいキーを押す。ほかの枠と同じキーなら入れ替わる">?</span></div>
+    <div class="settings-control"><div class="keycap-row">${caps}</div>
+    <button type="button" class="btn-outline btn-small" onclick="resetKeyBindings()" title="この分割数のキーを初期値に戻す">初期キーに戻す</button></div></div>`;
+}
+
+function startKeyCapture(index) {
+  keyCaptureIndex = keyCaptureIndex === index ? -1 : index; // 同じ枠をもう一度押すと取り消し
+  renderPreviewSettings();
+}
+
+function cancelKeyCapture() {
+  if (keyCaptureIndex < 0) return;
+  keyCaptureIndex = -1;
+  renderPreviewSettings();
+}
+
+// 枠 index に code を割り当てる。ほかの枠で使っていたら、その枠とキーを入れ替える（重複を作らない）
+function assignKey(index, code) {
+  const codes = currentKeyCodes();
+  const other = codes.indexOf(code);
+  if (other >= 0 && other !== index) codes[other] = codes[index];
+  codes[index] = code;
+  keyCaptureIndex = -1;
+  savePreviewSettings();
+  renderPreviewSettings();
+}
+
+function resetKeyBindings() {
+  keyCaptureIndex = -1;
+  previewSettings.keyBindings[previewSettings.keyDivision] = DEFAULT_KEY_BINDINGS[previewSettings.keyDivision].slice();
+  savePreviewSettings();
+  renderPreviewSettings();
+}
+
+function isKeyCapturing() {
+  return keyCaptureIndex >= 0;
+}
+
+// 入力待ちのあいだは、押したキーをここだけで受け取る（エディタのショートカットや Esc で設定を閉じる処理に渡さない）。
+// capture: true で、ほかの keydown より先に受け取る
+window.addEventListener('keydown', (e) => {
+  if (!isKeyCapturing()) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  if (e.code === 'Escape') { cancelKeyCapture(); return; }
+  if (RESERVED_KEY_CODE.test(e.code) || !e.code) {
+    showNotification(`${e.code || e.key} は割り当てられません`);
+    return;
+  }
+  assignKey(keyCaptureIndex, e.code);
+}, true);
+
+// ゲーム（PreviewBridge）に渡すプレビューの設定。保存の形（previewSettings）とは分けて、ゲームが読みやすい形にまとめる
+function getPreviewGameSettings() {
+  const s = previewSettings;
+  const division = s.keyDivision;
+  const display = {};
+  PREVIEW_SETTING_DEFS.filter(d => d.group === 'view').forEach(d => { display[d.key] = s[d.key]; });
+  return {
+    mode: s.mode,                 // 'auto' | 'play'
+    hiSpeed: s.hiSpeed,
+    songOffsetMs: s.songOffsetMs,
+    judgeOffsetMs: s.judgeOffsetMs,
+    display,                      // 表示の設定（PlaySession の各項目に入れる）
+    input: {                      // テストプレイのキー。keys[k] がレーン firstLane から laneCount 本を受け持つ
+      laneCount: TOTAL_LANES,
+      division,
+      keys: s.keyBindings[division].map((code, k) => ({ code, ...keyLaneRange(k, division) }))
+    }
+  };
+}
+
+// テストプレイ中の案内に出すキーの並び（例: A S D F J K L ;）
+function keyBindingSummary() {
+  return currentKeyCodes().map(keyLabel).join(' ');
+}
+
+// ここで読み込む（上の定数を全部定義してから）
+let previewSettings = loadPreviewSettings();
 renderPreviewSettings();

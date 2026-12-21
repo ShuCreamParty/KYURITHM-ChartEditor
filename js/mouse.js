@@ -442,7 +442,8 @@ canvas.addEventListener('wheel', (e) => {
 window.addEventListener('keydown', (e) => {
   if (isPreviewOpen() || isPreviewStartOpen()) return; // プレビュー中のキーは preview.js とゲームが受け取る
   const isInputActive = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-  const isModalOpen = document.getElementById('modal-console-overlay').style.display === 'flex' || isExportModalOpen();
+  const isModalOpen = document.getElementById('modal-console-overlay').style.display === 'flex' || isExportModalOpen()
+    || document.getElementById('modal-settings-overlay').style.display === 'flex'; // 設定画面（キー割り当て）中に Space や Delete が効かないように
 
   if (!isInputActive && !isModalOpen && e.code === 'Space') {
     e.preventDefault();

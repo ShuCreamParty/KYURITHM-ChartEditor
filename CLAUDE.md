@@ -29,6 +29,8 @@
 - 設定画面は左のタブで種類を選び、どのタブも同じ幅・1 列。ON/OFF だけの設定はトグルスイッチ、複数の選択肢はセグメント
 - プレビュー: エディタの「プレビュー」で、ゲームの WebGL 版（`preview/`）に編集中の譜面を渡して動かす。始める前に基本の設定を出す（設定画面で出さないようにできる。初回の読み込みのときは必ず出す）
   - プレビューの設定（`PREVIEW_SETTING_DEFS`）はゲームの選曲画面の設定と同じ項目・範囲にする
+  - ゲームに渡す設定は `getPreviewGameSettings()`（`mode` / `hiSpeed` / `songOffsetMs` / `judgeOffsetMs` / `display` / `input`）。保存の形（`previewSettings`）とは分けておく
+  - テストプレイのキー: 32 レーンを分割数（4 / 8 / 16。32 を割り切れる数だけ）で均等に分け、左から 1 キーずつ受け持つ。キーは `KeyboardEvent.code` で分割数ごとに保存。Esc と F キーは割り当てない（F キーはゲームの運営用）。キーの入力待ち中は `settings.js` の keydown（capture）だけが受け取る
   - ゲームとのやりとり（`PreviewBridge` の `StartPreview` / `StopPreview`、ゲームからの `window.kyurithmPreview.onEvent`、`preview/manifest.json` の形）は `js/preview.js` の先頭に書いてある。変えたらゲーム側も直す
 - プレビュー（WebGL 版）の更新: Unity で書き出した `preview.zip` を、GitHub の Releases で新しいリリースに付けて公開するだけ。WebGL のファイルは git に入れない
 

@@ -1535,3 +1535,42 @@ button.btn-outline-danger:hover {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* ===== テストプレイのキー割り当て（キーキャップを 1 行に並べる） ===== */
+.keycap-row {
+  display: flex;
+  gap: 3px;
+  align-self: stretch;
+}
+
+.keycap {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  text-align: center;
+  cursor: pointer;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px; /* キーの段差に見せる */
+  border-radius: 4px;
+  color: var(--text-primary);
+}
+
+.keycap:hover {
+  background: var(--bg-hover);
+}
+
+.keycap.waiting {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-border);
+}
+
+button.btn-small {
+  padding: 4px 10px;
+  font-size: 11px;
+}

@@ -8,6 +8,7 @@
 // エディタとゲームのやりとり（ゲーム側の PreviewBridge と合わせる）
 //   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ ('PreviewBridge', 'StopPreview', '')
 //     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, startTick, leadInTicks, settings: プレビューの設定 }
+//     settings の形は settings.js の getPreviewGameSettings（mode / hiSpeed / songOffsetMs / judgeOffsetMs / display / input）
 //   ゲーム → エディタ: window.kyurithmPreview.onEvent(type, json)
 //     ready（指示を受け付けられるようになった）／ position（{ tick }: いまの位置）／ ended（曲が終わった）
 
@@ -116,13 +117,12 @@ function getCurrentJudgeTick() {
 function buildPreviewRequest() {
   if (previewAudioUrl) URL.revokeObjectURL(previewAudioUrl);
   previewAudioUrl = URL.createObjectURL(audioSourceBlob);
-  const { askBeforeStart, ...settings } = previewSettings;
   return {
     chart: buildChartData(),
     audioUrl: previewAudioUrl,
     startTick: previewSettings.startFrom === 'start' ? 0 : Math.round(getCurrentJudgeTick()),
     leadInTicks: PREVIEW_LEAD_IN_TICKS,
-    settings
+    settings: getPreviewGameSettings()
   };
 }
 
@@ -131,7 +131,7 @@ async function startPreview() {
   lastPreviewRequest = request;
   previewLastTick = null;
   showPreviewOverlay();
-  setPreviewStatus(previewSettings.mode === 'play' ? 'テストプレイ（A S D F J K L ; で左から4レーンずつ）' : 'オート');
+  setPreviewStatus(previewSettings.mode === 'play' ? `テストプレイ　${keyBindingSummary()}` : 'オート');
   try {
     await ensureUnity();
   } catch (err) {
@@ -269,5 +269,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (!previewOpen) return;
   if (e.key === 'Escape') closePreview();
-  else if (e.code === 'KeyR' && !e.repeat) restartPreview();
+  // R でやり直し。ただしテストプレイで R をレーンのキーにしているときは使わない（誤ってやり直さないように）
+  else if (e.code === 'KeyR' && !e.repeat && !(previewSettings.mode === 'play' && currentKeyCodes().includes('KeyR'))) restartPreview();
 });
