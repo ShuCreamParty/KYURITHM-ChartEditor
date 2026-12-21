@@ -1196,9 +1196,12 @@ button.btn-preview:hover {
 }
 
 .side-section-grow {
-  flex: 1 1 auto; /* エラーが多いときは下へ伸ばす */
-  min-height: 0;
+  flex: 1 0 auto; /* 余った高さはエラー欄に回す。足りないときは縮めず、サイドバーをスクロールさせる（下の設定・ヘルプに重ならないように） */
   border-bottom: none;
+}
+
+.side-section {
+  flex-shrink: 0;
 }
 
 .side-label {
@@ -1315,6 +1318,7 @@ button.btn-wide {
 
 /* 一番下: 設定とヘルプ */
 .side-footer {
+  flex-shrink: 0;
   display: flex;
   gap: 6px;
   padding-top: 10px;
