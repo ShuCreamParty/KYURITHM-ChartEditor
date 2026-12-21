@@ -47,17 +47,16 @@
       </select>
     </div>
 
+    <!-- コマンド: 1 行の入力と結果。出力の履歴は ▴ で開いたときだけ -->
     <div id="console-panel">
-      <div class="console-header">
-        <label>COMMAND</label>
-        <button class="expand-btn" onclick="openModalConsole()" title="拡大表示">拡大</button>
-      </div>
-      <div id="cmdTerminal" onclick="focusCmdInput()">
-        <div id="cmdLogsContainer"></div>
-        <div class="cmd-input-line">
-          <span>&gt;</span>
-          <input type="text" id="cmdInput" onkeydown="handleCommand(event)">
-        </div>
+      <div id="cmdTerminal" class="cmd-log"><div id="cmdLogsContainer"></div></div>
+      <div id="cmdStatus" class="cmd-status"></div>
+      <div class="cmd-bar">
+        <span class="cmd-prompt">&gt;</span>
+        <input type="text" id="cmdInput" autocomplete="off" spellcheck="false" placeholder="コマンド"
+          data-shortcut="command" data-label="コマンド入力" onkeydown="handleCommand(event)" oninput="updateCommandSuggest()">
+        <button type="button" id="cmdLogToggle" class="cmd-log-toggle" onclick="toggleCommandLog()" title="出力の履歴">▴</button>
+        <ul id="cmdSuggest" class="cmd-suggest"></ul>
       </div>
     </div>
   </div>
@@ -95,18 +94,19 @@
     <div class="file-actions">
       <button type="button" class="btn-ghost" onclick="document.getElementById('jsonFileInput').click()"
         title="譜面ファイルを読み込む（ドロップでも読み込める）">読込</button>
-      <button type="button" class="btn-ghost" onclick="saveTempData()" title="一時保存（Ctrl+S）">保存</button>
-      <button type="button" class="btn-ghost btn-export" onclick="exportData()" title="ゲーム用に出力（Ctrl+O）">出力</button>
+      <button type="button" class="btn-ghost" onclick="saveTempData()" data-shortcut="save" data-label="一時保存">保存</button>
+      <button type="button" class="btn-ghost btn-export" onclick="exportData()" data-shortcut="export" data-label="ゲーム用に出力">出力</button>
       <button type="button" class="btn-ghost btn-icon" onclick="openSettingsModal()" title="設定">⚙</button>
+      <button type="button" class="btn-ghost btn-icon" onclick="openHelpModal()" data-shortcut="help" data-label="ショートカットとコマンドの一覧">?</button>
     </div>
 
     <div id="play-controls">
-      <button id="btnPlayCurrent" class="btn-primary" onclick="playFromCurrent()" title="判定線の位置から再生（Space）">再生</button>
+      <button id="btnPlayCurrent" class="btn-primary" onclick="playFromCurrent()" data-shortcut="play" data-label="判定線の位置から再生">再生</button>
       <div class="play-sub-row">
         <button id="btnPlayStart" class="btn-soft" onclick="playFromStart()" title="2小節手前から再生">最初から</button>
         <button id="btnPreview" class="btn-soft" onclick="openPreview()" title="ゲームの画面で確認する">プレビュー</button>
       </div>
-      <button id="btnStop" class="btn-danger" onclick="stopPlay()" style="display: none;" title="停止（Space）">停止</button>
+      <button id="btnStop" class="btn-danger" onclick="stopPlay()" style="display: none;" data-shortcut="play" data-label="停止">停止</button>
     </div>
 
     <div class="chart-basic">
@@ -241,22 +241,16 @@
       <div id="previewMessage" class="preview-message"></div>
     </div>
   </div>
-  <div id="modal-console-overlay">
-    <div id="modal-console">
-      <div class="console-header" style="margin-bottom:8px;">
-        <label style="font-size:12px;">COMMAND CONSOLE</label>
-        <button class="expand-btn" onclick="closeModalConsole()">✖</button>
+  <!-- ショートカットとコマンドの一覧（? / HELP。中身は shortcuts.js が SHORTCUTS と COMMAND_DEFS から作る） -->
+  <div id="modal-help-overlay" onclick="if (event.target === this) closeHelpModal()">
+    <div id="modal-help">
+      <div class="modal-header">
+        <h3>ショートカット / コマンド</h3>
+        <button class="expand-btn" onclick="closeHelpModal()" title="閉じる（Esc / ?）">✕</button>
       </div>
-      <div id="modalCmdTerminal"
-        style="flex:1; font-family:monospace; font-size:12px; color:var(--text-primary); background:var(--bg-base); padding:8px; border-radius:4px; overflow-y:auto; display:flex; flex-direction:column;"
-        onclick="focusModalCmdInput()">
-        <div id="modalCmdLogsContainer" style="white-space:pre-wrap; color:var(--text-secondary);"></div>
-        <div class="cmd-input-line">
-          <span>&gt;</span>
-          <input type="text" id="modalCmdInput"
-            style="flex:1; background:transparent; border:none; color:var(--text-primary); font-family:monospace; outline:none;"
-            onkeydown="handleModalCommand(event)">
-        </div>
+      <div class="help-body">
+        <section id="helpShortcuts" class="help-col"></section>
+        <section class="help-col"><h4>コマンド <span class="help-note" title="| でつなぐと続けて実行。例: SELECT TAP | SHIFT 2">|</span></h4><div id="helpCommands"></div></section>
       </div>
     </div>
   </div>
@@ -322,12 +316,14 @@
   <script src="js/context-menu.js"></script>
   <script src="js/mouse.js"></script>
   <script src="js/console.js"></script>
+  <script src="js/command-bar.js"></script>
   <script src="js/palette.js"></script>
   <script src="js/playback.js"></script>
   <script src="js/export.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/preview.js"></script>
   <script src="js/file-drop.js"></script>
+  <script src="js/shortcuts.js"></script>
   <script src="js/main.js"></script>
 </body>
 

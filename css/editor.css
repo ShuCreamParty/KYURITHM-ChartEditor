@@ -659,19 +659,6 @@ button.btn-success:hover {
   display: block;
 }
 
-#modal-console-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0, 0, 0, 0.75);
-  display: none;
-  justify-content: center;
-  align-items: center;
-  z-index: 2500;
-  backdrop-filter: blur(4px);
-}
 
 #modal-settings-overlay,
 #modal-export-overlay {
@@ -688,17 +675,6 @@ button.btn-success:hover {
   backdrop-filter: blur(4px);
 }
 
-#modal-console {
-  width: 600px;
-  height: 400px;
-  background: var(--bg-base);
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
-}
 
 #modal-export-overlay {
   z-index: 2600;
@@ -787,13 +763,6 @@ button.btn-success:hover {
   word-break: break-all;
 }
 
-#modalCmdLogsContainer,
-#modalCmdTerminal {
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
 
 /* ===== 設定画面（左にタブ、真ん中に中身。スクロールしないで収まる大きさ） ===== */
 #modal-settings {
@@ -1184,14 +1153,14 @@ button.btn-preview:hover {
 /* display: none から表示に変わるたびに動く */
 #modal-settings-overlay,
 #modal-export-overlay,
-#modal-console-overlay,
+#modal-help-overlay,
 #modal-preview-start-overlay {
   animation: fade-in 150ms ease-out;
 }
 
 #modal-settings,
 #modal-export,
-#modal-console,
+#modal-help,
 #modal-preview-start {
   animation: pop-in 180ms ease-out;
 }
@@ -1272,7 +1241,7 @@ button.btn-preview:hover {
 
 .file-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 32px;
+  grid-template-columns: 1fr 1fr 1fr 28px 28px;
   gap: 4px;
 }
 
@@ -1573,4 +1542,256 @@ button.btn-outline-danger:hover {
 button.btn-small {
   padding: 4px 10px;
   font-size: 11px;
+}
+
+/* ===== コマンド欄（左下。1 行の入力と結果だけ。出力の履歴は ▴ で開く） ===== */
+#console-panel {
+  flex: 0 0 auto;
+  min-height: 0;
+  margin-top: auto;
+  padding: 6px;
+  gap: 4px;
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+
+#console-panel .cmd-log {
+  display: none;
+  height: 220px;
+  max-height: 40vh;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+#console-panel.log-open .cmd-log {
+  display: block;
+}
+
+.cmd-status {
+  min-height: 14px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-status.error {
+  color: var(--danger);
+}
+
+.cmd-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px 0 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+}
+
+.cmd-bar:focus-within {
+  border-color: var(--accent-border);
+}
+
+.cmd-prompt {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+#cmdInput {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+}
+
+#cmdInput::placeholder {
+  color: var(--text-muted);
+}
+
+.cmd-log-toggle {
+  padding: 2px 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cmd-log-toggle:hover {
+  color: var(--text-primary);
+}
+
+/* 候補（入力欄の上に出す） */
+.cmd-suggest {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 50;
+  max-height: 240px;
+  overflow-y: auto;
+  list-style: none;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.cmd-suggest.show {
+  display: block;
+}
+
+.cmd-suggest li {
+  display: flex;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cmd-suggest li.active,
+.cmd-suggest li:hover {
+  background: var(--accent-soft);
+}
+
+.cmd-name {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cmd-args {
+  color: var(--text-muted);
+}
+
+/* キーの表示 */
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+.palette-btn {
+  position: relative;
+}
+
+.palette-kbd {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 4px;
+  font-size: 9px;
+  color: var(--text-muted);
+  background: transparent;
+  border-color: var(--border-subtle);
+  border-bottom-width: 1px;
+}
+
+/* ===== ヘルプ（ショートカットとコマンドの一覧） ===== */
+#modal-help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+}
+
+#modal-help {
+  width: 780px;
+  max-width: 96vw;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+}
+
+.help-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.help-col h4 {
+  margin: 12px 0 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.help-col h4:first-child {
+  margin-top: 0;
+}
+
+.help-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.help-list dt {
+  white-space: nowrap;
+}
+
+.help-list dd {
+  color: var(--text-secondary);
+}
+
+.help-list code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.help-commands .cmd-args {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+}
+
+.help-alias {
+  margin-left: 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.help-note {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: ui-monospace, Consolas, monospace;
+  cursor: help;
+}
+
+#helpShortcuts .help-list {
+  grid-template-columns: 150px 1fr; /* 見出しが変わってもキーの列をそろえる */
 }

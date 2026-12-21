@@ -440,12 +440,10 @@ canvas.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (isPreviewOpen() || isPreviewStartOpen()) return; // プレビュー中のキーは preview.js とゲームが受け取る
-  const isInputActive = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-  const isModalOpen = document.getElementById('modal-console-overlay').style.display === 'flex' || isExportModalOpen()
-    || document.getElementById('modal-settings-overlay').style.display === 'flex'; // 設定画面（キー割り当て）中に Space や Delete が効かないように
+  // 入力欄・モーダル・プレビュー・キー登録の最中は何もしない（判定は shortcuts.js の isEditorKeyBlocked にまとめてある）
+  if (isEditorKeyBlocked()) return;
 
-  if (!isInputActive && !isModalOpen && e.code === 'Space') {
+  if (e.code === 'Space') {
     e.preventDefault();
     if (isPlaying) {
       stopPlay();
@@ -455,7 +453,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (isInputActive || isModalOpen || isPlaying) return;
+  if (isPlaying) return;
 
   if (e.ctrlKey || e.metaKey) {
     if (e.key === 'z' || e.key === 'Z') {

@@ -18,10 +18,11 @@
 
 - `index.html`: 画面の HTML。見た目は `css/editor.css`、動きは `js/` の各ファイル
 - `js/`: ビルドなしの普通の `<script>` で、`index.html` に書いた順に読み込む。すべてのファイルが同じグローバルの変数・関数を共有する（後のファイルが前のファイルの定数を使う）。ファイルを足したら `index.html` の読み込み順にも足す。`main.js` は初期化なので最後
-  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し（`buildChartData` が書き出す譜面を作る）／ `settings.js` 設定画面のタブとプレビューの設定 ／ `preview.js` プレビュー ／ `file-drop.js` ウィンドウへのファイルのドロップ（楽曲・譜面を見分けて今の読み込み関数を呼ぶ）／ `main.js` 初期化
+  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し（`buildChartData` が書き出す譜面を作る）／ `settings.js` 設定画面のタブとプレビューの設定 ／ `preview.js` プレビュー ／ `command-bar.js` コマンド欄（候補・履歴・結果の表示）／ `shortcuts.js` ショートカットの一覧・キー操作を止める判定・ヘルプ ／ `file-drop.js` ウィンドウへのファイルのドロップ（楽曲・譜面を見分けて今の読み込み関数を呼ぶ）／ `main.js` 初期化
   - 直すときは、関係するファイルだけを読む（全部を読まない）
   - 編集中の譜面と設定は localStorage、音源は IndexedDB に自動で保存する（`saveState` / `saveAudioBackup` / `saveEditorPrefs`）
-  - 下のコンソールでコマンドを打てる（`ZOOM` `BPM` `DUP` `MOVE` `FLIP` `SPEC` `JUDGE` `HELP` など）。コマンドを足したら `HELP` の一覧にも足す
+  - 左下のコマンド欄でコマンドを打てる（`/` か Ctrl+K で入力へ、Esc で戻る）。コマンドを足したら `console.js` の `COMMAND_DEFS`（候補とヘルプの一覧のもと）と `executeSingleCommand` の両方に足す。昔の名前は `aliases` に残して互換を保つ
+  - ショートカットは `shortcuts.js` の `SHORTCUTS` に書く（ヘルプ・ボタンのツールチップ・パレットのキー表示はここから作る）。キーの処理を足すときは、エディタのキー操作を止める判定 `isEditorKeyBlocked()` を通す
   - 譜面の書き出しは `exportData`
 - `.github/workflows/pages.yml`: `index.html` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する
 - 見た目の決まり: 色は `css/editor.css` 先頭の変数（`--bg-*` `--text-*` `--accent` `--danger` など）だけを使う。差し色は青 1 色。ノーツの色（`NOTE_COLORS` とパレット左端の色バー）はゲームに合わせた別物なので変数にしない

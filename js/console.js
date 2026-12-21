@@ -6,61 +6,44 @@ function logConsole(msg) {
   if (consoleLines.length > MAX_CONSOLE_LINES) {
     consoleLines.splice(0, consoleLines.length - MAX_CONSOLE_LINES);
   }
-  const output = consoleLines.join('\n');
-  ['cmdLogsContainer', 'modalCmdLogsContainer'].forEach(id => {
-    const container = document.getElementById(id);
-    if (container) container.innerText = output;
-  });
-  document.getElementById('cmdTerminal').scrollTop = document.getElementById('cmdTerminal').scrollHeight;
-  document.getElementById('modalCmdTerminal').scrollTop = document.getElementById('modalCmdTerminal').scrollHeight;
+  document.getElementById('cmdLogsContainer').innerText = consoleLines.join('\n');
+  const terminal = document.getElementById('cmdTerminal');
+  terminal.scrollTop = terminal.scrollHeight;
+  showCommandStatus(String(msg)); // 1 行の結果表示（command-bar.js）
 }
 
-function focusCmdInput() { document.getElementById('cmdInput').focus(); }
-function focusModalCmdInput() { document.getElementById('modalCmdInput').focus(); }
-
-function openModalConsole() {
-  if (isPlaying) return;
-  document.getElementById('modal-console-overlay').style.display = 'flex';
-  document.getElementById('modalCmdInput').focus();
-}
-function closeModalConsole() {
-  document.getElementById('modal-console-overlay').style.display = 'none';
-}
-
-function handleCommandKey(e, inputEl) {
-  if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    if (cmdHistory.length > 0 && cmdHistoryIndex < cmdHistory.length - 1) {
-      cmdHistoryIndex++;
-      inputEl.value = cmdHistory[cmdHistoryIndex];
-    }
-  } else if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    if (cmdHistoryIndex > 0) {
-      cmdHistoryIndex--;
-      inputEl.value = cmdHistory[cmdHistoryIndex];
-    } else if (cmdHistoryIndex === 0) {
-      cmdHistoryIndex = -1;
-      inputEl.value = '';
-    }
-  } else if (e.key === 'Enter') {
-    const rawCmd = inputEl.value.trim();
-    if (!rawCmd) return;
-    cmdHistory.unshift(rawCmd);
-    if (cmdHistory.length > MAX_COMMAND_HISTORY) cmdHistory.pop();
-    cmdHistoryIndex = -1;
-    inputEl.value = '';
-    executePipelineCommands(rawCmd);
-  }
-}
-
-function handleCommand(e) {
-  handleCommandKey(e, document.getElementById('cmdInput'));
-}
-
-function handleModalCommand(e) {
-  handleCommandKey(e, document.getElementById('modalCmdInput'));
-}
+// コマンドの一覧。候補の表示（command-bar.js）・ヘルプ（shortcuts.js）・HELP の出力はすべてここから作る。
+// コマンドを足したら、ここと executeSingleCommand の両方に足す。aliases は昔からの別名（互換のため残す）
+const COMMAND_DEFS = [
+  { name: 'GO', aliases: ['GOTO'], args: '[小節]', desc: 'その小節へ移動' },
+  { name: 'PLAY', aliases: [], args: '', desc: '今の位置から再生' },
+  { name: 'STOP', aliases: [], args: '', desc: '停止' },
+  { name: 'PREVIEW', aliases: [], args: '', desc: 'プレビューを開く' },
+  { name: 'SAVE', aliases: [], args: '', desc: '一時保存' },
+  { name: 'EXPORT', aliases: [], args: '', desc: '出力' },
+  { name: 'ZOOM', aliases: [], args: '[20-800%]', desc: '譜面の拡大率' },
+  { name: 'HISPEED', aliases: ['SPEED'], args: '[20-800%]', desc: '譜面速度（再生時の拡大率）' },
+  { name: 'OFFSET', aliases: ['TIMING'], args: '[ms]', desc: '楽曲のオフセット' },
+  { name: 'BPM', aliases: [], args: '[値]', desc: '基本 BPM' },
+  { name: 'SPLIT', aliases: [], args: '[分割数]', desc: '小節の分割数' },
+  { name: 'SELECT', aliases: [], args: '[種類/*]', desc: 'ノーツを選ぶ' },
+  { name: 'DELETE', aliases: [], args: '[selected/all/種類]', desc: '削除' },
+  { name: 'MOVE', aliases: [], args: '[小節数]', desc: '選択を上下に移動' },
+  { name: 'SHIFT', aliases: [], args: '[レーン数]', desc: '選択を左右に移動' },
+  { name: 'WIDTH', aliases: [], args: '[幅]', desc: '選択の幅を変える' },
+  { name: 'DUP', aliases: ['DUPLICATE'], args: '[小節数]', desc: '選択を複製' },
+  { name: 'FLIP', aliases: ['MIRROR'], args: '', desc: '選択を左右反転' },
+  { name: 'FLIPV', aliases: [], args: '', desc: '選択を上下反転' },
+  { name: 'QUANTIZE', aliases: [], args: '[分割数]', desc: '選択の時刻を合わせる' },
+  { name: 'COUNT', aliases: [], args: '[*/COMBO/種類]', desc: '数を表示' },
+  { name: 'SPEC', aliases: [], args: '[項目]', desc: 'ノーツの仕様' },
+  { name: 'JUDGE', aliases: [], args: '', desc: '選択中スライドの判定位置' },
+  { name: 'EXPERIMENTAL', aliases: ['EXP'], args: '[ON/OFF]', desc: '試験的機能' },
+  { name: 'UNDO', aliases: [], args: '', desc: '元に戻す' },
+  { name: 'REDO', aliases: [], args: '', desc: 'やり直し' },
+  { name: 'CLEAR', aliases: [], args: '', desc: '出力の履歴を消す' },
+  { name: 'HELP', aliases: ['?'], args: '', desc: 'ショートカットとコマンドの一覧' },
+];
 
 // SPEC コマンドで表示する仕様説明。ノーツ数の計算などを変えたときはここも更新する。
 const NOTE_SPECS = {
@@ -487,41 +470,30 @@ function executeSingleCommand(rawCmd) {
   if (cmdUpper === 'CLEAR') {
     consoleLines = [];
     document.getElementById('cmdLogsContainer').innerText = '';
-    document.getElementById('modalCmdLogsContainer').innerText = '';
+    showCommandStatus('');
     return;
   }
 
-  if (cmdUpper === 'HELP') {
-    logConsole(`コマンド一覧
-ZOOM [20-800%]      譜面拡大率
-OFFSET [ms]         楽曲オフセット
-HISPEED [20-800%]   譜面速度 (ズームに反映)
-SHIFT [レーン数]    選択ノーツを左右移動
-WIDTH [幅]          ノーツ幅を変更
-QUANTIZE [分割数]   時刻を量子化
-MOVE [小節数]       選択ノーツを上下移動
-DUP [小節数]        選択ノーツを複製
-FLIP                左右反転
-FLIPV               上下反転
-SELECT [種類/*]     ノーツを選択
-DELETE [selected/all/種類] 削除
-BPM [値]            基本BPMを変更
-SPLIT [分割数]      小節分割数を変更
-COUNT [*/COMBO/種類] 件数を表示
-SPEC [項目]         ノーツの仕様を表示 (SPEC のみで一覧)
-JUDGE               選択中スライドの判定位置を表示
-EXPERIMENTAL [ON/OFF] 試験的機能の切り替え (指定なしで今の状態を表示)
-UNDO                取り消し
-REDO                やり直し
-CLEAR               画面ログを初期化
-キーボードショートカット
-Space: 再生/停止
-Ctrl+Z/Y: 取り消し/やり直し
-Ctrl+C/V/X: コピー/貼付/切取
-Ctrl+A: 全選択
-Delete: 削除`);
+  if (cmdUpper === 'GO' || cmdUpper === 'GOTO') {
+    const bar = parseInt(tokens[1], 10);
+    if (!Number.isFinite(bar) || bar < 1 || bar > 9999) { logConsole('Error: GO [小節番号(1〜9999)]'); return; }
+    let target = null;
+    forEachBar(Infinity, (start, number) => { if (number === bar) { target = start; return false; } return number < bar; });
+    if (target === null) target = (bar - 1) * BASE_TICKS;
+    jumpToTick(target);
+    logConsole(`${bar} 小節目へ移動`);
+    return;
+  }
+  if (cmdUpper === 'PLAY') { playFromCurrent(); return; }
+  if (cmdUpper === 'STOP') { if (isPlaying) stopPlay(); return; }
+  if (cmdUpper === 'PREVIEW') { openPreview(); return; }
+  if (cmdUpper === 'SAVE') { saveTempData(); return; }
+  if (cmdUpper === 'EXPORT') { exportData(); return; }
+
+  if (cmdUpper === 'HELP' || cmdUpper === '?') {
+    openHelpModal();
     return;
   }
 
-  logConsole(`Unknown command: ${rawCmd}`);
+  logConsole(`Error: 知らないコマンドです: ${tokens[0]}（HELP で一覧）`);
 }
