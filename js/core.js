@@ -51,6 +51,7 @@ const HITSOUND_SCHEDULE_INTERVAL_MS = 25;
 let audioCtx = null;
 let musicGain = null;
 let audioBuffer = null;
+let audioSourceBlob = null; // 読み込んだ楽曲ファイルそのもの（プレビューのゲームに渡す）
 let isAudioDecoding = false;
 let musicSource = null;
 // 楽曲を読み込む・削除するたびに増やし、古い復元処理の結果で上書きしないようにする

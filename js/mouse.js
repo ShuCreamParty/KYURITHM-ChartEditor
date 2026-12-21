@@ -440,6 +440,7 @@ canvas.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (isPreviewOpen() || isPreviewStartOpen()) return; // プレビュー中のキーは preview.js とゲームが受け取る
   const isInputActive = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   const isModalOpen = document.getElementById('modal-console-overlay').style.display === 'flex' || isExportModalOpen();
 

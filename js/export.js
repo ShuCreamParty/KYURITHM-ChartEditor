@@ -120,7 +120,8 @@ function confirmExport() {
   writeExportFile();
 }
 
-function writeExportFile() {
+// 書き出す形の譜面データ（ゲームが読む JSON）。出力とプレビューで同じものを使う
+function buildChartData() {
   syncBranchNodes();
   const sortedNotes = JSON.parse(JSON.stringify(notes)).sort((a, b) => {
     const tA = a.tick !== undefined ? a.tick : a.startTick;
@@ -205,7 +206,11 @@ function writeExportFile() {
     },
     notes: compiledNotes
   };
+  return chartData;
+}
 
+function writeExportFile() {
+  const chartData = buildChartData();
   const blob = new Blob([JSON.stringify(chartData, null, 2)], { type: 'application/json' });
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');

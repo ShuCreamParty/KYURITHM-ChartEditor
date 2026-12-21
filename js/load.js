@@ -54,6 +54,7 @@ async function loadAudio(e) {
     const arrayBuffer = await file.arrayBuffer();
     const decoded = await actx.decodeAudioData(arrayBuffer);
     audioBuffer = decoded;
+    audioSourceBlob = file;
     loadedAudioFileName = file.name;
     updateAudioNameDisplays(loadedAudioFileName);
     triggerAutoSave();

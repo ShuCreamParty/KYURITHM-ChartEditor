@@ -224,6 +224,7 @@ async function loadAudioBackup() {
     const decoded = await actx.decodeAudioData(await record.blob.arrayBuffer());
     if (seq !== audioChangeSeq) return;
     audioBuffer = decoded;
+    audioSourceBlob = record.blob;
     loadedAudioFileName = record.name;
     updateAudioNameDisplays(loadedAudioFileName);
     triggerAutoSave();
@@ -250,6 +251,7 @@ async function removeAudio() {
 
   audioChangeSeq++;
   audioBuffer = null;
+  audioSourceBlob = null;
   loadedAudioFileName = "";
   document.getElementById('audioFile').value = '';
   updateAudioNameDisplays("");
@@ -282,6 +284,7 @@ function resetChart() {
 
   audioChangeSeq++;
   audioBuffer = null;
+  audioSourceBlob = null;
   loadedAudioFileName = "";
 
   document.getElementById('audioFile').value = '';
