@@ -116,8 +116,21 @@ function buildEditorMeta() {
   };
 }
 
+// オートセーブ（設定の「エディタ」タブ）。OFF のときは保存（Ctrl+S）を押したときだけブラウザに保存する
+let autoSaveEnabled = true;
+let hasUnsavedChanges = false; // オートセーブ OFF で、まだ保存していない変更があるか
+
 function triggerAutoSave() {
+  if (!autoSaveEnabled) {
+    hasUnsavedChanges = true;
+    return;
+  }
+  writeChartBackup();
+}
+
+function writeChartBackup() {
   syncBranchNodes();
+  hasUnsavedChanges = false;
   try {
     const payload = {
       meta: buildEditorMeta(),
@@ -305,7 +318,7 @@ function resetChart() {
   closeSettingsModal();
   jumpToTick(0);
   showNotification("譜面を初期化しました");
-  logConsole("Chart reset to initial state.");
+  logConsole("譜面を初期化しました");
 }
 
 function clampZoomPercent(value) {
@@ -318,6 +331,7 @@ function loadEditorPrefs() {
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     applyExperimental(prefs.experimental === true);
+    applyAutoSave(prefs.autoSave !== false); // 保存したことがなければ ON（今までと同じ動き）
     if (prefs.hiSpeedPercent !== undefined) {
       const percent = clampZoomPercent(prefs.hiSpeedPercent);
       document.getElementById('hiSpeedInput').value = percent;
@@ -333,7 +347,8 @@ function saveEditorPrefs() {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
       hiSpeedPercent: clampZoomPercent(document.getElementById('hiSpeedInput').value),
-      experimental: experimentalEnabled
+      experimental: experimentalEnabled,
+      autoSave: autoSaveEnabled
     }));
   } catch (err) {
     console.error('Failed to save editor preferences.', err);
@@ -347,6 +362,26 @@ function setExperimental(on) {
   draw();
   showNotification(`試験的機能を ${on ? 'ON' : 'OFF'} にしました`);
 }
+
+function setAutoSave(on) {
+  applyAutoSave(on);
+  saveEditorPrefs();
+  if (on) writeChartBackup(); // ON に戻したら、今の譜面をすぐ保存する
+  showNotification(`オートセーブを ${on ? 'ON' : 'OFF'} にしました`);
+}
+
+function applyAutoSave(on) {
+  autoSaveEnabled = on;
+  const btn = document.getElementById('autoSaveToggle');
+  if (btn) btn.setAttribute('aria-checked', String(on));
+}
+
+// オートセーブ OFF で保存していない変更があるときは、ページを閉じる前に確かめる
+window.addEventListener('beforeunload', (e) => {
+  if (autoSaveEnabled || !hasUnsavedChanges) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 // 状態とボタンの表示だけを変える（保存しない）
 function applyExperimental(on) {

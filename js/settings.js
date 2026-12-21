@@ -16,7 +16,7 @@ const PREVIEW_SETTINGS_KEY = 'kyurithm_preview_settings';
 const ON_OFF = [[true, 'ON'], [false, 'OFF']];
 const PREVIEW_SETTING_DEFS = [
   { key: 'mode', label: 'モード', group: 'basic', kind: 'choice', def: 'auto',
-    options: [['auto', 'オート'], ['play', 'テストプレイ']], tip: 'テストプレイは A S D F J K L ; で左から4レーンずつ' },
+    options: [['auto', 'オート'], ['play', 'テストプレイ']], tip: 'テストプレイのキーは下の「キー」で変える。やり直しは Shift+R' },
   { key: 'startFrom', label: '開始位置', group: 'basic', kind: 'choice', def: 'current',
     options: [['current', '今の位置'], ['start', '曲の最初']], tip: '選んだ位置の2小節手前から始まる' },
   { key: 'hiSpeed', label: 'ノーツの速さ', group: 'basic', kind: 'steps', def: 5, min: 1, max: 10, steps: [0.1, 1], digits: 1 },
@@ -114,7 +114,7 @@ function formatPreviewValue(def, value) {
 // 1 項目分の HTML。large は開始前の画面と「プレビュー」タブ（刻みボタンを全部並べる）
 function previewSettingHtml(def, large) {
   const value = previewSettings[def.key];
-  const tip = def.tip ? `<span class="tip" title="${def.tip}">?</span>` : '';
+  const tip = def.tip ? `<span class="tip" data-tooltip="${def.tip}">?</span>` : '';
   let control;
   if (def.options === ON_OFF) {
     control = switchHtml(value, `setPreviewSetting('${def.key}', ${!value})`);
@@ -219,12 +219,15 @@ function keyBindingRowHtml() {
   const caps = currentKeyCodes().map((code, k) => {
     const { firstLane, laneCount } = keyLaneRange(k, division);
     const waiting = k === keyCaptureIndex;
-    return `<button type="button" class="keycap${waiting ? ' waiting' : ''}" onclick="startKeyCapture(${k})"
+    const split = k === division / 2 ? ' keycap-split' : ''; // 左手と右手の境目
+    return `<button type="button" class="keycap${waiting ? ' waiting' : ''}${split}" onclick="startKeyCapture(${k})"
       title="レーン ${firstLane}〜${firstLane + laneCount - 1}（押して次のキーで変更、Esc で取り消し）">${waiting ? '…' : keyLabel(code)}</button>`;
   }).join('');
-  return `<div class="settings-row"><div class="settings-label">キー<span class="tip" title="枠を押してから割り当てたいキーを押す。ほかの枠と同じキーなら入れ替わる">?</span></div>
-    <div class="settings-control"><div class="keycap-row">${caps}</div>
-    <button type="button" class="btn-outline btn-small" onclick="resetKeyBindings()" title="この分割数のキーを初期値に戻す">初期キーに戻す</button></div></div>`;
+  // キーキャップは項目名の下に全幅で並べる（16 個でも押しやすい大きさにする）
+  return `<div class="settings-row settings-row-wide">
+    <div class="settings-row-head"><div class="settings-label">キー<span class="tip" data-tooltip="枠を押してから割り当てたいキーを押す。ほかの枠と同じキーなら入れ替わる">?</span></div>
+    <button type="button" class="btn-outline btn-small" onclick="resetKeyBindings()" title="この分割数のキーを初期値に戻す">初期キーに戻す</button></div>
+    <div class="keycap-row">${caps}</div></div>`;
 }
 
 function startKeyCapture(index) {
@@ -276,6 +279,13 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 // ゲーム（PreviewBridge）に渡すプレビューの設定。保存の形（previewSettings）とは分けて、ゲームが読みやすい形にまとめる
+// プレビューのやり直しキー。エディタ（preview.js）とゲーム（settings.retryKey）で同じものを使う
+const PREVIEW_RETRY_KEY = { code: 'KeyR', shift: true };
+
+function isPreviewRetryKey(e) {
+  return e.code === PREVIEW_RETRY_KEY.code && e.shiftKey === PREVIEW_RETRY_KEY.shift && !e.ctrlKey && !e.altKey && !e.metaKey;
+}
+
 function getPreviewGameSettings() {
   const s = previewSettings;
   const division = s.keyDivision;
@@ -290,7 +300,8 @@ function getPreviewGameSettings() {
     input: {                      // テストプレイのキー。keys[k] がレーン firstLane から laneCount 本を受け持つ
       laneCount: TOTAL_LANES,
       division,
-      keys: s.keyBindings[division].map((code, k) => ({ code, ...keyLaneRange(k, division) }))
+      keys: s.keyBindings[division].map((code, k) => ({ code, ...keyLaneRange(k, division) })),
+      retryKey: { ...PREVIEW_RETRY_KEY } // やり直しのキー（Shift が押されているときは、レーンのキーとして扱わない）
     }
   };
 }

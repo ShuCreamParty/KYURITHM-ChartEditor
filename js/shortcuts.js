@@ -4,9 +4,9 @@
 
 // group: ヘルプでの見出し。id: ボタンの data-shortcut と結び付ける名前
 const SHORTCUTS = [
-  { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止' },
+  { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止（最後まで再生した後は最初から）' },
   { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる（プレビュー中）' },
-  { id: 'previewRestart', group: '再生', keys: ['R'], desc: 'プレビューをもう一度（プレビュー中）' },
+  { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'プレビューをもう一度（プレビュー中）' },
   { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール（パレットの上から順）' },
   { id: 'escape', group: '編集', keys: ['Esc'], desc: 'ツールと選択を解除' },
   { id: 'undo', group: '編集', keys: ['Ctrl+Z'], desc: '元に戻す' },
@@ -20,7 +20,7 @@ const SHORTCUTS = [
   { id: 'zoomOut', group: '表示', keys: ['Ctrl+-'], desc: '縮小' },
   { id: 'zoomWheel', group: '表示', keys: ['Ctrl+ホイール'], desc: '拡大 / 縮小' },
   { id: 'save', group: 'ファイル', keys: ['Ctrl+S'], desc: '一時保存' },
-  { id: 'export', group: 'ファイル', keys: ['Ctrl+O'], desc: '出力' },
+  { id: 'export', group: 'ファイル', keys: ['Ctrl+Shift+S'], desc: '出力' },
   { id: 'command', group: 'そのほか', keys: ['/', 'Ctrl+K'], desc: 'コマンド入力へ（Esc で戻る）' },
   { id: 'help', group: 'そのほか', keys: ['?'], desc: 'この一覧' },
 ];
@@ -73,12 +73,13 @@ function closeHelpModal() {
 }
 
 // ===== ボタンのツールチップとパレットのキー表示 =====
-// data-shortcut="save" data-label="一時保存" → title="一時保存（Ctrl+S）"
+// data-shortcut="save" data-label="一時保存" → data-tooltip="一時保存（Ctrl+S）"
 function applyShortcutHints() {
   document.querySelectorAll('[data-shortcut]').forEach(el => {
     const keys = shortcutKeys(el.dataset.shortcut);
     const label = el.dataset.label || el.title || '';
-    el.title = keys.length ? `${label}（${keys.join(' / ')}）` : label;
+    el.dataset.tooltip = keys.length ? `${label}（${keys.join(' / ')}）` : label; // tooltip.js が出す
+    el.removeAttribute('title');
   });
   TOOL_KEYS.forEach((type, i) => {
     const btn = document.querySelector(`.palette-btn.btn-${type}`);

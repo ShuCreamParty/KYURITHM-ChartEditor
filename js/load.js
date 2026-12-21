@@ -136,7 +136,7 @@ function loadJsonData(e) {
           if (data.meta.audioFileName) {
             loadedAudioFileName = data.meta.audioFileName;
             updateAudioNameDisplays(loadedAudioFileName);
-            logConsole(`Loaded chart JSON. Associated audio: "${loadedAudioFileName}"`);
+            logConsole(`譜面を読み込みました（楽曲: ${loadedAudioFileName}）`);
           }
         }
         applyChartMeta(data.meta);
@@ -146,7 +146,7 @@ function loadJsonData(e) {
         triggerAutoSave();
         selectedInfoList = [];
         jumpToTick(0); // 読み込んだら一番最初に戻る
-        logConsole("Successfully loaded chart data.");
+        logConsole("譜面を読み込みました");
         showNotification("譜面データを読み込みました");
       } else {
         alert("無効なJSONフォーマットです。");

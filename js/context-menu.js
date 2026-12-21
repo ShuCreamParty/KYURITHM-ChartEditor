@@ -160,7 +160,7 @@ function changeBpmNoteValue(noteId) {
         targetNote.bpm = newBpm;
         invalidateBpmCache();
         draw();
-        logConsole(`BPM note updated to ${newBpm}`);
+        logConsole(`BPM ${newBpm}`);
       }
     }
   }
@@ -188,7 +188,7 @@ function changeSignatureNoteValue(noteId) {
   targetNote.numerator = signature.numerator;
   targetNote.denominator = signature.denominator;
   draw();
-  logConsole(`Time signature updated to ${signature.numerator}/${signature.denominator}`);
+  logConsole(`拍子 ${signature.numerator}/${signature.denominator}`);
 }
 
 canvas.addEventListener('contextmenu', (e) => {

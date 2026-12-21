@@ -25,13 +25,57 @@ function syncAudioVolume(value) {
   if (musicGain) musicGain.gain.value = volume / 100;
 }
 
+// 取り消し（Undo）の記録。ノーツと、譜面の値である基本 BPM・オフセットをまとめて 1 件にする。
+// 分割数・拡大率・譜面速度は表示の設定なので記録しない（ノーツを戻したときに表示まで戻ると困るため）
+function chartSnapshot(overrides = {}) {
+  return JSON.stringify({
+    notes,
+    bpm: document.getElementById('bpmInput').value,
+    offset: document.getElementById('audioOffsetInput').value,
+    ...overrides
+  });
+}
+
+function applyChartSnapshot(raw) {
+  const snap = JSON.parse(raw);
+  notes = snap.notes;
+  document.getElementById('bpmInput').value = snap.bpm;
+  document.getElementById('audioOffsetInput').value = snap.offset;
+  updateAudioConfig();
+}
+
+function pushUndoSnapshot(raw) {
+  if (undoStack.length >= MAX_HISTORY) undoStack.shift();
+  undoStack.push(raw);
+  redoStack = [];
+}
+
+// コマンドを | でつないで実行している間は 1 件にまとめるため、個々の記録を止める（console.js）
+let undoBatchDepth = 0;
+
 function saveState() {
   syncBranchNodes();
-  if (undoStack.length >= MAX_HISTORY) undoStack.shift();
-  undoStack.push(JSON.stringify(notes));
-  redoStack = [];
+  if (undoBatchDepth === 0) pushUndoSnapshot(chartSnapshot());
   invalidateBpmCache();
   queueMicrotask(triggerAutoSave);
+}
+
+// サイドバーの BPM・オフセットを手で変えたとき。変える前の値（フォーカスしたときに覚えておく）で記録する
+function rememberChartValue(input) {
+  input.dataset.before = input.value;
+}
+
+function commitChartValue(input, key) {
+  const before = input.dataset.before;
+  if (before !== undefined && before !== input.value) {
+    syncBranchNodes();
+    pushUndoSnapshot(chartSnapshot({ [key]: before }));
+  }
+  input.dataset.before = input.value;
+  if (key === 'offset') updateAudioConfig();
+  invalidateBpmCache();
+  triggerAutoSave();
+  draw();
 }
 
 const MAX_BRANCHES_PER_DIRECTION = 8;
@@ -163,8 +207,8 @@ function addBranch(parentSlide, midId, branchType) {
 
 function undo() {
   if (undoStack.length === 0) return;
-  redoStack.push(JSON.stringify(notes));
-  notes = JSON.parse(undoStack.pop());
+  redoStack.push(chartSnapshot());
+  applyChartSnapshot(undoStack.pop());
   invalidateBpmCache();
   triggerAutoSave();
   selectedInfoList = [];
@@ -173,8 +217,8 @@ function undo() {
 
 function redo() {
   if (redoStack.length === 0) return;
-  undoStack.push(JSON.stringify(notes));
-  notes = JSON.parse(redoStack.pop());
+  undoStack.push(chartSnapshot());
+  applyChartSnapshot(redoStack.pop());
   invalidateBpmCache();
   triggerAutoSave();
   selectedInfoList = [];

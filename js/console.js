@@ -17,6 +17,7 @@ function logConsole(msg) {
 const COMMAND_DEFS = [
   { name: 'GO', aliases: ['GOTO'], args: '[小節]', desc: 'その小節へ移動' },
   { name: 'PLAY', aliases: [], args: '', desc: '今の位置から再生' },
+  { name: 'PLAYSTART', aliases: ['RESTART'], args: '', desc: '最初から再生（1 小節前から）' },
   { name: 'STOP', aliases: [], args: '', desc: '停止' },
   { name: 'PREVIEW', aliases: [], args: '', desc: 'プレビューを開く' },
   { name: 'SAVE', aliases: [], args: '', desc: '一時保存' },
@@ -152,7 +153,27 @@ function executePipelineCommands(pipelineRaw) {
     return;
   }
   const commands = pipelineRaw.split('|').map(c => c.trim()).filter(c => c.length > 0);
-  commands.forEach(cmdStr => executeSingleCommand(cmdStr));
+  // UNDO / REDO を含むときは履歴そのものを動かすので、まとめずにそのまま実行する
+  if (commands.some(c => /^(UNDO|REDO)\b/i.test(c))) {
+    commands.forEach(cmdStr => executeSingleCommand(cmdStr));
+    return;
+  }
+  // 譜面を変えたコマンドだけを、| でつないだ分まとめて 1 回の取り消しで戻せるようにする。
+  // 実行の前後で譜面（ノーツ・BPM・オフセット）を比べ、変わっていたときだけ記録する（GO や COUNT などは記録しない）
+  syncBranchNodes();
+  const before = chartSnapshot();
+  undoBatchDepth++;
+  try {
+    commands.forEach(cmdStr => executeSingleCommand(cmdStr));
+  } finally {
+    undoBatchDepth--;
+  }
+  syncBranchNodes();
+  if (chartSnapshot() !== before) {
+    pushUndoSnapshot(before);
+    invalidateBpmCache();
+    triggerAutoSave();
+  }
 }
 
 function executeSingleCommand(rawCmd) {
@@ -170,7 +191,7 @@ function executeSingleCommand(rawCmd) {
     if (!isNaN(val)) {
       if (val > 5) val = val / 100;
       changeZoom(val - zoomY);
-      logConsole(`Zoom set to ${Math.round(zoomY * 100)}%`);
+      logConsole(`拡大率 ${Math.round(zoomY * 100)}%`);
     }
     return;
   }
@@ -180,7 +201,7 @@ function executeSingleCommand(rawCmd) {
     if (isNaN(valMs)) { logConsole("Error: OFFSET には有効な数値を指定してください。"); return; }
     document.getElementById('audioOffsetInput').value = valMs;
     updateAudioConfig();
-    logConsole(`Audio offset set to ${valMs} ms`);
+    logConsole(`オフセット ${valMs} ms`);
     return;
   }
 
@@ -190,7 +211,7 @@ function executeSingleCommand(rawCmd) {
       logConsole(`試験的機能: ${experimentalEnabled ? 'ON' : 'OFF'}  (EXPERIMENTAL ON / OFF で切り替え)`);
     } else if (arg === 'ON' || arg === 'OFF') {
       setExperimental(arg === 'ON');
-      logConsole(`Experimental features: ${arg}`);
+      logConsole(`試験的機能 ${arg}`);
     } else {
       logConsole('Error: EXPERIMENTAL には ON か OFF を指定してください。');
     }
@@ -202,7 +223,7 @@ function executeSingleCommand(rawCmd) {
     if (isNaN(percent)) { logConsole("Error: HISPEED には有効な数値を指定してください。"); return; }
     if (percent >= MIN_ZOOM_PERCENT && percent <= MAX_ZOOM_PERCENT) {
       setHiSpeed(percent);
-      logConsole(`Hi-Speed set to ${clampZoomPercent(percent)}%`);
+      logConsole(`譜面速度 ${clampZoomPercent(percent)}%`);
     } else {
       logConsole(`Error: HISPEED は ${MIN_ZOOM_PERCENT}~${MAX_ZOOM_PERCENT} (%) の範囲で指定してください。`);
     }
@@ -229,7 +250,7 @@ function executeSingleCommand(rawCmd) {
       if (n.intermediates) n.intermediates.forEach(m => m.lane = Math.max(0, Math.min(TOTAL_LANES - m.width, m.lane + dL)));
     });
     draw();
-    logConsole(`Shifted notes by ${dL} lanes.`);
+    logConsole(`${dL} レーン移動`);
     return;
   }
 
@@ -256,7 +277,7 @@ function executeSingleCommand(rawCmd) {
       if (n.intermediates) n.intermediates.forEach(m => m.width = Math.max(1, Math.min(TOTAL_LANES - m.lane, isRelative ? m.width + val : val)));
     });
     draw();
-    logConsole(`Updated notes width.`);
+    logConsole(`幅を変更`);
     return;
   }
 
@@ -275,7 +296,7 @@ function executeSingleCommand(rawCmd) {
     });
     invalidateBpmCache();
     draw();
-    logConsole(`Quantized notes to 1/${splitVal} grid.`);
+    logConsole(`1/${splitVal} に合わせた`);
     return;
   }
 
@@ -329,7 +350,7 @@ function executeSingleCommand(rawCmd) {
       invalidateBpmCache();
       selectedInfoList = duplicatedNotes.map(n => ({ note: n, mode: 'all' }));
       draw();
-      logConsole(`Duplicated selected notes by ${dBars} bars.`);
+      logConsole(`${dBars} 小節先に複製`);
     }
     return;
   }
@@ -356,7 +377,7 @@ function executeSingleCommand(rawCmd) {
     });
     invalidateBpmCache();
     draw();
-    logConsole(`Moved notes and connected branches by ${dBars} bars.`);
+    logConsole(`${dBars} 小節移動（つながった分岐も）`);
     return;
   }
 
@@ -377,7 +398,7 @@ function executeSingleCommand(rawCmd) {
     const barIdx = Math.max(0, val - 1);
     const targetTick = barIdx * BASE_TICKS;
     jumpToTick(targetTick);
-    logConsole(`Jumped to Bar ${val}`);
+    logConsole(`${val} 小節目へ移動`);
     return;
   }
 
@@ -389,7 +410,7 @@ function executeSingleCommand(rawCmd) {
       selectedInfoList = notes.filter(n => n.type === targetKey).map(n => ({ note: n, mode: (n.type==='slide')?'all':'part' }));
     }
     draw();
-    logConsole(`Selected ${selectedInfoList.length} notes.`);
+    logConsole(`${selectedInfoList.length} 個を選択`);
     return;
   }
 
@@ -406,7 +427,7 @@ function executeSingleCommand(rawCmd) {
     }
     invalidateBpmCache();
     draw();
-    logConsole(`Deleted notes.`);
+    logConsole(`削除`);
     return;
   }
 
@@ -416,7 +437,7 @@ function executeSingleCommand(rawCmd) {
     document.getElementById('bpmInput').value = newBpm;
     invalidateBpmCache();
     draw();
-    logConsole(`Base BPM set to ${newBpm}`);
+    logConsole(`基本 BPM ${newBpm}`);
     return;
   }
 
@@ -425,7 +446,7 @@ function executeSingleCommand(rawCmd) {
     if (isNaN(val)) { logConsole("Error: SPLIT には有効な整数値を指定してください。"); return; }
     document.getElementById('splitSelect').value = val;
     draw();
-    logConsole(`Set split to 1/${val}`);
+    logConsole(`分割 1/${val}`);
     return;
   }
 
@@ -485,6 +506,7 @@ function executeSingleCommand(rawCmd) {
     return;
   }
   if (cmdUpper === 'PLAY') { playFromCurrent(); return; }
+  if (cmdUpper === 'PLAYSTART' || cmdUpper === 'RESTART') { playFromStart(); return; }
   if (cmdUpper === 'STOP') { if (isPlaying) stopPlay(); return; }
   if (cmdUpper === 'PREVIEW') { openPreview(); return; }
   if (cmdUpper === 'SAVE') { saveTempData(); return; }

@@ -26,6 +26,7 @@ function showCommandStatus(msg) {
   const el = document.getElementById('cmdStatus');
   const lines = msg.split('\n');
   el.textContent = lines.length > 1 ? `${lines[0]}（▴ で全文）` : lines[0];
+  el.dataset.tooltip = el.scrollWidth > el.clientWidth || lines.length > 1 ? msg.slice(0, 400) : ''; // 切れて見えるときだけ、ホバーで全文
   el.classList.toggle('error', /^Error/.test(msg));
   if (lines.length > 1) setCommandLogOpen(true);
 }

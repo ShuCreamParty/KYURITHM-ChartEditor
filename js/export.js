@@ -26,6 +26,7 @@ function getTimestampForFileName() {
 }
 
 function saveTempData() {
+  writeChartBackup(); // オートセーブ OFF のときも、保存を押したらブラウザにも保存する
   syncBranchNodes();
   const chartData = {
     meta: buildEditorMeta(),

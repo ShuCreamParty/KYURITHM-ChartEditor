@@ -112,11 +112,11 @@
     <div class="chart-basic">
       <label class="field" title="譜面の基本 BPM">
         <span>BPM</span>
-        <input type="number" id="bpmInput" value="120" step="0.1" onchange="invalidateBpmCache(); draw()">
+        <input type="number" id="bpmInput" value="120" step="0.1" onfocus="rememberChartValue(this)" onchange="commitChartValue(this, 'bpm')">
       </label>
       <label class="field" title="曲の頭から譜面の 0 小節目までのずれ (ms)">
         <span>Offset</span>
-        <input type="number" id="audioOffsetInput" value="0" step="10" onchange="updateAudioConfig()">
+        <input type="number" id="audioOffsetInput" value="0" step="10" onfocus="rememberChartValue(this)" onchange="commitChartValue(this, 'offset')">
       </label>
     </div>
 
@@ -161,14 +161,21 @@
           <section class="settings-panel active" data-panel="editor">
             <div class="settings-list">
               <div class="settings-row">
-                <div class="settings-label" title="再生するとこの倍率になる">譜面速度 (%)</div>
+                <div class="settings-label">譜面速度 (%)<span class="tip" data-tooltip="再生するとこの倍率になる">?</span></div>
                 <div class="settings-control">
                   <input type="number" id="hiSpeedInput" value="100" step="10" min="20" max="800"
                     onchange="setHiSpeed(this.value)">
                 </div>
               </div>
               <div class="settings-row">
-                <div class="settings-label" title="まだ試している機能（ソフランなど）を使う">試験的機能</div>
+                <div class="settings-label">オートセーブ<span class="tip" data-tooltip="編集するたびにブラウザへ保存する。OFF なら保存（Ctrl+S）のときだけ">?</span></div>
+                <div class="settings-control">
+                  <button type="button" id="autoSaveToggle" class="switch" role="switch" aria-checked="true"
+                    onclick="setAutoSave(!autoSaveEnabled)"><span class="switch-knob"></span></button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-label">試験的機能<span class="tip" data-tooltip="まだ試している機能（ソフランなど）を使う">?</span></div>
                 <div class="settings-control">
                   <button type="button" id="experimentalToggle" class="switch" role="switch" aria-checked="false"
                     onclick="setExperimental(!experimentalEnabled)"><span class="switch-knob"></span></button>
@@ -186,7 +193,7 @@
               <div id="previewBasicSettings" class="settings-list"></div>
               <div id="previewInputSettings" class="settings-list"></div>
               <div class="settings-row">
-                <div class="settings-label" title="プレビューを押したとき、始める前に設定の画面を出す">開始前に設定を表示</div>
+                <div class="settings-label">開始前に設定を表示<span class="tip" data-tooltip="プレビューを押したとき、始める前に設定の画面を出す">?</span></div>
                 <div class="settings-control" id="previewAskToggle"></div>
               </div>
             </div>
@@ -228,7 +235,7 @@
       <span class="preview-title">プレビュー</span>
       <span id="previewStatus" class="preview-status"></span>
       <div class="preview-bar-buttons">
-        <button type="button" class="btn-secondary" onclick="restartPreview()" title="同じ位置からもう一度（R）">もう一度</button>
+        <button type="button" class="btn-secondary" onclick="restartPreview()" title="同じ位置からもう一度（Shift+R）">もう一度</button>
         <button type="button" class="btn-danger" onclick="closePreview()" title="エディタに戻る（Esc）">閉じる</button>
       </div>
     </div>
@@ -307,6 +314,7 @@
 
   <!-- 読み込む順番に意味がある（後のファイルが前のファイルの定数・変数を使う。main.js は最後） -->
   <script src="js/core.js"></script>
+  <script src="js/tooltip.js"></script>
   <script src="js/note-sound.js"></script>
   <script src="js/state.js"></script>
   <script src="js/timeline.js"></script>

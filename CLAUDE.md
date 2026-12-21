@@ -18,19 +18,20 @@
 
 - `index.html`: 画面の HTML。見た目は `css/editor.css`、動きは `js/` の各ファイル
 - `js/`: ビルドなしの普通の `<script>` で、`index.html` に書いた順に読み込む。すべてのファイルが同じグローバルの変数・関数を共有する（後のファイルが前のファイルの定数を使う）。ファイルを足したら `index.html` の読み込み順にも足す。`main.js` は初期化なので最後
-  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し（`buildChartData` が書き出す譜面を作る）／ `settings.js` 設定画面のタブとプレビューの設定 ／ `preview.js` プレビュー ／ `command-bar.js` コマンド欄（候補・履歴・結果の表示）／ `shortcuts.js` ショートカットの一覧・キー操作を止める判定・ヘルプ ／ `file-drop.js` ウィンドウへのファイルのドロップ（楽曲・譜面を見分けて今の読み込み関数を呼ぶ）／ `main.js` 初期化
+  - `core.js` 定数・キャンバス・AudioContext ／ `note-sound.js` ノーツ音 ／ `state.js` 編集中の状態・自動保存・設定 ／ `timeline.js` BPM・tick と秒の変換・判定点・ノーツ数・拍子 ／ `edit.js` 音量・元に戻す・分岐 ／ `load.js` 読み込み・ズーム・エラーチェック ／ `render.js` 描画 ／ `context-menu.js` 当たり判定・右クリックメニュー ／ `mouse.js` マウスとキー操作 ／ `console.js` コンソールのコマンド ／ `palette.js` パレット ／ `playback.js` 再生 ／ `export.js` 一時保存・書き出し（`buildChartData` が書き出す譜面を作る）／ `settings.js` 設定画面のタブとプレビューの設定 ／ `preview.js` プレビュー ／ `command-bar.js` コマンド欄（候補・履歴・結果の表示）／ `shortcuts.js` ショートカットの一覧・キー操作を止める判定・ヘルプ ／ `tooltip.js` すぐ出るツールチップ（`data-tooltip` と `title`）／ `file-drop.js` ウィンドウへのファイルのドロップ（楽曲・譜面を見分けて今の読み込み関数を呼ぶ）／ `main.js` 初期化
   - 直すときは、関係するファイルだけを読む（全部を読まない）
-  - 編集中の譜面と設定は localStorage、音源は IndexedDB に自動で保存する（`saveState` / `saveAudioBackup` / `saveEditorPrefs`）
+  - 編集中の譜面と設定は localStorage、音源は IndexedDB に保存する（`triggerAutoSave` / `saveAudioBackup` / `saveEditorPrefs`）。オートセーブ（設定の「エディタ」タブ、初期値 ON）が OFF のときは、保存（Ctrl+S）のときだけ譜面を書く（`writeChartBackup`）
+  - 取り消し（Undo）は、ノーツ・基本 BPM・オフセットをまとめて 1 件で記録する（`edit.js` の `chartSnapshot`）。譜面を変える処理は、変える前に `saveState()` を呼ぶ。コマンドは `executePipelineCommands` が実行の前後を比べ、`|` でつないだ分を 1 件にまとめる（変えないコマンドは記録しない）。分割数・拡大率・譜面速度は表示の設定なので記録しない
   - 左下のコマンド欄でコマンドを打てる（`/` か Ctrl+K で入力へ、Esc で戻る）。コマンドを足したら `console.js` の `COMMAND_DEFS`（候補とヘルプの一覧のもと）と `executeSingleCommand` の両方に足す。昔の名前は `aliases` に残して互換を保つ
   - ショートカットは `shortcuts.js` の `SHORTCUTS` に書く（ヘルプ・ボタンのツールチップ・パレットのキー表示はここから作る）。キーの処理を足すときは、エディタのキー操作を止める判定 `isEditorKeyBlocked()` を通す
   - 譜面の書き出しは `exportData`
 - `.github/workflows/pages.yml`: `index.html` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する
 - 見た目の決まり: 色は `css/editor.css` 先頭の変数（`--bg-*` `--text-*` `--accent` `--danger` など）だけを使う。差し色は青 1 色。ノーツの色（`NOTE_COLORS` とパレット左端の色バー）はゲームに合わせた別物なので変数にしない
-- 画面に説明文を常に出さない。補足は `title` のツールチップ（設定では「?」）に入れる
+- 画面に説明文を常に出さない。補足はツールチップ（`data-tooltip`。設定では「?」）に入れる。`tooltip.js` が出す（「?」と項目名はすぐ、ほかは少し待ってから）
 - 設定画面は左のタブで種類を選び、どのタブも同じ幅・1 列。ON/OFF だけの設定はトグルスイッチ、複数の選択肢はセグメント
 - プレビュー: エディタの「プレビュー」で、ゲームの WebGL 版（`preview/`）に編集中の譜面を渡して動かす。始める前に基本の設定を出す（設定画面で出さないようにできる。初回の読み込みのときは必ず出す）
   - プレビューの設定（`PREVIEW_SETTING_DEFS`）はゲームの選曲画面の設定と同じ項目・範囲にする
-  - ゲームに渡す設定は `getPreviewGameSettings()`（`mode` / `hiSpeed` / `songOffsetMs` / `judgeOffsetMs` / `display` / `input`）。保存の形（`previewSettings`）とは分けておく
+  - ゲームに渡す設定は `getPreviewGameSettings()`（`mode` / `hiSpeed` / `songOffsetMs` / `judgeOffsetMs` / `display` / `input`。`input.retryKey` はやり直しのキー Shift+R）。保存の形（`previewSettings`）とは分けておく
   - テストプレイのキー: 32 レーンを分割数（4 / 8 / 16。32 を割り切れる数だけ）で均等に分け、左から 1 キーずつ受け持つ。キーは `KeyboardEvent.code` で分割数ごとに保存。Esc と F キーは割り当てない（F キーはゲームの運営用）。キーの入力待ち中は `settings.js` の keydown（capture）だけが受け取る
   - ゲームとのやりとり（`PreviewBridge` の `StartPreview` / `StopPreview`、ゲームからの `window.kyurithmPreview.onEvent`、`preview/manifest.json` の形）は `js/preview.js` の先頭に書いてある。変えたらゲーム側も直す
 - プレビュー（WebGL 版）の更新: Unity で書き出した `preview.zip` を、GitHub の Releases で新しいリリースに付けて公開するだけ。WebGL のファイルは git に入れない

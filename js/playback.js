@@ -16,8 +16,15 @@ function canStartPlayback() {
   return true;
 }
 
+// 最後まで再生して自動で止まったときの表示位置。そこから動かさずにもう一度再生したら、最初から再生する
+let playbackEndedScrollY = null;
+
 function playFromCurrent() {
   if (!canStartPlayback()) return;
+  if (playbackEndedScrollY !== null && scrollY === playbackEndedScrollY) {
+    playFromStart();
+    return;
+  }
 
   const effHeight = getEffectiveBarHeight();
   const currentJudgeTick = ((JUDGE_LINE_Y_OFFSET + scrollY) / effHeight) * BASE_TICKS;
@@ -32,10 +39,11 @@ function playFromStart() {
   if (!canStartPlayback()) return;
 
   jumpToTick(0);
-  startPlayback(0, BASE_TICKS * 2); // ゲームと同じく、最初から再生するときは2小節手前から始める
+  startPlayback(0, BASE_TICKS); // 最初から再生するときは 1 小節手前から始める（曲頭より前は音を鳴らさず、先頭の BPM で画面だけ進む）
 }
 
 function startPlayback(startTick, leadInTicks = 0) {
+  playbackEndedScrollY = null;
   const leadInSec = tickToTime(leadInTicks);
   playbackLeadInTicks = leadInTicks;
   const actx = getAudioContext();
@@ -174,6 +182,7 @@ function updatePlayback() {
 
   if (songTime >= getAudioDuration()) {
     stopPlay();
+    playbackEndedScrollY = scrollY; // 次の再生は最初から
   } else {
     animFrameId = requestAnimationFrame(updatePlayback);
   }

@@ -491,11 +491,12 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       selectedInfoList = notes.map(n => ({ note: n, mode: 'all' }));
       draw();
-    } else if (e.key === 's' || e.key === 'S') {
-      e.preventDefault();
-      saveTempData();
-    } else if (e.key === 'o' || e.key === 'O') {
-      e.preventDefault();
+    } else if (e.code === 'KeyS') {
+      e.preventDefault(); // ブラウザの「名前を付けて保存」を出さない
+      if (e.shiftKey) exportData(); // Ctrl+Shift+S で出力
+      else saveTempData();
+    } else if (e.code === 'KeyO') {
+      e.preventDefault(); // 旧ショートカット（一覧には出さない。慣れている人のために残す）
       exportData();
     }
   } else if (e.key === 'Delete' || e.key === 'Backspace') {

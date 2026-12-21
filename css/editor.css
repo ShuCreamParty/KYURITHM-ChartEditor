@@ -468,7 +468,7 @@ input[type="file"] {
 }
 
 #sidebar-right {
-  width: 220px;
+  width: 244px;
   background: var(--bg-surface);
   padding: 12px;
   display: flex;
@@ -764,10 +764,10 @@ button.btn-success:hover {
 }
 
 
-/* ===== 設定画面（左にタブ、真ん中に中身。スクロールしないで収まる大きさ） ===== */
+/* ===== 設定画面（左にタブ、真ん中に中身。ゆとりを持たせた大きさ） ===== */
 #modal-settings {
-  width: 640px;
-  height: 540px;
+  width: 820px;
+  height: 640px;
   max-width: 96vw;
   max-height: 94vh;
 }
@@ -810,7 +810,8 @@ button.btn-success:hover {
 .settings-panels {
   flex: 1;
   min-width: 0;
-  overflow-y: auto; /* 画面が小さいときだけ */
+  overflow-y: auto; /* 収まらないタブだけ縦にスクロール（下の「初期化」ボタンは下端に固定） */
+  padding-right: 6px;
 }
 
 .settings-panel {
@@ -826,11 +827,10 @@ button.btn-success:hover {
 .settings-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
-  background: var(--bg-base);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border-subtle); /* 項目ごとの枠はやめ、薄い区切り線だけ */
 }
 
 .settings-row-danger {
@@ -838,7 +838,7 @@ button.btn-success:hover {
 }
 
 .settings-label {
-  width: 170px;
+  width: 190px;
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
@@ -952,7 +952,6 @@ button.btn-success:hover {
 .preview-settings-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .preview-reset-row {
@@ -1241,7 +1240,7 @@ button.btn-preview:hover {
 
 .file-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 28px 28px;
+  grid-template-columns: 1fr 1fr 1fr 30px 30px;
   gap: 4px;
 }
 
@@ -1374,13 +1373,12 @@ button.btn-soft:hover {
 
 /* ===== 設定画面（どのタブも同じ幅・1 列） ===== */
 .settings-tabs {
-  width: 120px;
+  width: 140px;
 }
 
 .settings-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .settings-panel.active {
@@ -1388,20 +1386,42 @@ button.btn-soft:hover {
 }
 
 .settings-footer {
+  position: sticky; /* スクロールしても見失わないよう、タブの下端に固定 */
+  bottom: 0;
   margin-top: auto;
-  padding-top: 12px;
+  padding: 12px 0 2px;
   display: flex;
   justify-content: flex-end;
+  background: var(--bg-surface);
 }
 
+/* 操作はすべて右端にそろえる（トグルスイッチは右寄せ、刻みボタンや選択肢は右端まで伸ばす） */
 .settings-control {
-  align-items: flex-start;
+  align-items: flex-end;
+}
+
+/* キーキャップのように幅が要る項目は、項目名の下に全幅で並べる */
+.settings-row-wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 4px;
+}
+
+.settings-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .settings-control > .stepper,
-.settings-control > .segmented,
-.settings-control > input {
+.settings-control > .segmented {
   align-self: stretch;
+}
+
+.settings-control > input {
+  width: 140px; /* 数値の入力欄は右端に短く */
+  text-align: right;
 }
 
 /* 補足は「?」のツールチップにだけ出す */
@@ -1508,15 +1528,23 @@ button.btn-outline-danger:hover {
 /* ===== テストプレイのキー割り当て（キーキャップを 1 行に並べる） ===== */
 .keycap-row {
   display: flex;
-  gap: 3px;
+  justify-content: center;
+  gap: 4px;
   align-self: stretch;
+}
+
+/* 真ん中（左手と右手の境目）を少し空ける */
+.keycap.keycap-split {
+  margin-left: 14px;
 }
 
 .keycap {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
-  font-size: 11px;
+  max-width: 56px;
+  height: 34px;
+  padding: 0;
+  font-size: 12px;
   font-weight: 700;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   text-align: center;
@@ -1794,4 +1822,28 @@ kbd {
 
 #helpShortcuts .help-list {
   grid-template-columns: 150px 1fr; /* 見出しが変わってもキーの列をそろえる */
+}
+
+/* ===== すぐ出るツールチップ（tooltip.js） ===== */
+#tooltip {
+  position: fixed;
+  z-index: 5000;
+  max-width: 320px;
+  padding: 6px 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+#tooltip.show {
+  opacity: 1;
+  visibility: visible;
 }

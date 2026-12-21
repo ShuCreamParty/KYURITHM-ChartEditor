@@ -225,7 +225,7 @@ window.kyurithmPreview = {
     } else if (type === 'position') {
       previewLastTick = data.tick;
     } else if (type === 'ended') {
-      setPreviewStatus('曲が終わりました（R でもう一度、Esc で戻る）');
+      setPreviewStatus('曲が終わりました（Shift+R でもう一度、Esc で戻る）');
     }
   }
 };
@@ -269,6 +269,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (!previewOpen) return;
   if (e.key === 'Escape') closePreview();
-  // R でやり直し。ただしテストプレイで R をレーンのキーにしているときは使わない（誤ってやり直さないように）
-  else if (e.code === 'KeyR' && !e.repeat && !(previewSettings.mode === 'play' && currentKeyCodes().includes('KeyR'))) restartPreview();
+  // Shift+R でやり直し（16 分割では R がレーンのキーなので、単押しでは反応しない）
+  else if (isPreviewRetryKey(e) && !e.repeat) restartPreview();
 });
