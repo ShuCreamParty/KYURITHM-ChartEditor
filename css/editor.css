@@ -1144,3 +1144,48 @@ button.btn-preview:hover {
   background: #a78bfa;
   transition: width 0.2s;
 }
+
+/* ===== アニメーション（控えめに。開くときだけ短く動かし、閉じるときはすぐ消す） ===== */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* display: none から表示に変わるたびに動く */
+#modal-settings-overlay,
+#modal-export-overlay,
+#modal-console-overlay,
+#modal-preview-start-overlay {
+  animation: fade-in 150ms ease-out;
+}
+
+#modal-settings,
+#modal-export,
+#modal-console,
+#modal-preview-start {
+  animation: pop-in 180ms ease-out;
+}
+
+.settings-panel.active {
+  animation: fade-in 120ms ease-out;
+}
+
+#preview-overlay.open {
+  animation: fade-in 150ms ease-out;
+}
+
+/* 動きを減らす設定の端末では動かさない（transitionend を待つ処理があるので、0 ではなくごく短くする） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
