@@ -1,0 +1,37 @@
+# KYURITHM 譜面エディタ — Claude 向けメモ
+
+音楽ゲーム KYURITHM（Unity）の譜面を作る Web エディタ。出力した JSON をゲームがそのまま読み込む。
+
+- ゲーム本体: 別の非公開リポジトリ（手元の場所は `CLAUDE.local.md`。ゲームの仕様はその `README.md`）
+- 公開先: https://shucreamparty.github.io/KYURITHM-ChartEditor/ （GitHub Pages。`.github/workflows/pages.yml` が main への push と Release の公開のたびに組み立てて公開する）
+
+## このリポジトリの決まり
+
+- **このリポジトリは公開。push すると公開中のサイトがそのまま変わる。** push は頼まれたときだけ
+- **コミットの作者・コミッターは GitHub の noreply アドレス（`…@users.noreply.github.com`）だけにする。** 個人のメールアドレスや本名を、コミット・ファイルに入れない
+  - clone したら一度 `git config core.hooksPath .githooks` を実行する（`.githooks/pre-commit` が noreply 以外のアドレスでのコミットを止める）
+  - 公開のときも Actions が全部のコミットを調べ、noreply 以外があれば公開を止める
+- コミットメッセージは日本語で、何が変わったかを短く書く（例: `スライドの曲がり方をゲームの形に合わせる`）
+- 確認は、このフォルダで `python -m http.server 8000` を動かして http://localhost:8000 を開いてもらう
+
+## 構成
+
+- `index.html`: エディタ本体。HTML・CSS（`<style>`）・JavaScript（`<script>`）が1ファイルに入っている
+  - 編集中の譜面と設定は localStorage、音源は IndexedDB に自動で保存する（`saveState` / `saveAudioBackup` / `saveEditorPrefs`）
+  - 下のコンソールでコマンドを打てる（`ZOOM` `BPM` `DUP` `MOVE` `FLIP` `SPEC` `JUDGE` `HELP` など）。コマンドを足したら `HELP` の一覧にも足す
+  - 譜面の書き出しは `exportData`
+- `.github/workflows/pages.yml`: `index.html` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する
+- プレビュー（WebGL 版）の更新: Unity で書き出した `preview.zip` を、GitHub の Releases で新しいリリースに付けて公開するだけ。WebGL のファイルは git に入れない
+
+## ゲームと合わせておくもの
+
+譜面 JSON の形式はこのエディタの出力が正。ゲーム側（`Assets/Scripts/GamePlay/` の `ChartData` / `NoteManager` / `JudgeManager` / `LongNote` など）と次をそろえる。**どちらかを変えたら、もう一方と、`SPEC` コマンドの説明（`NOTE_SPECS`）も直す。**
+
+- 総ノーツ数の数え方（`getNoteCounts`。書き出すときに `meta.totalNotes` に入り、ゲームは読み込み時に自分の数え方と比べて警告を出す）
+- 時間とレーン: 1小節 = 1920tick、1拍 = 480tick、`lane` 0〜31 と `width`
+- スライドの判定間隔（その位置の BPM で決まる）・曲がり方（直線・内曲がり・外曲がり）・分岐
+- 判定なしの中間（`noJudge`。表示・判定・音・ノーツ数なし。一定間隔の判定点を数え直さない。`getSlideJudgePoints` とゲームの `NoteManager.SlideCheckpointTicks`）
+- スライドの判定点の位置（選んだスライドについて `JUDGE` コマンドで表示する内容 = `formatSlideJudgeReport`）
+- BPM 変更の扱い（ノーツが来る秒だけが変わり、流れる速さは一定）
+- 拍子変更の扱い（線の位置から新しい小節が始まる。小節線の位置だけが変わる。`forEachBar` とゲームの `NoteManager.BarStartTicks`）
+- ノーツの見た目（色・太さ・角の丸み・縁。`NOTE_COLORS` / `NOTE_STYLE` とゲームのマテリアル・`NoteManager`）とノーツ音（`NOTE_VOICES` とゲームの `TapSound`）

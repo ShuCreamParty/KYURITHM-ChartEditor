@@ -1,0 +1,67 @@
+# エディタ（index.html）と、最新の Release の preview.zip（Unity の WebGL 版）を合わせて GitHub Pages に公開する
+name: サイトを公開
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published] # Release に preview.zip を上げたときも公開し直す
+  workflow_dispatch: # Actions の画面から手で動かす用
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  check-authors:
+    name: コミットの作者のメールアドレスを確かめる
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 全部の履歴を確かめるため
+      - name: noreply 以外のアドレスがないか調べる
+        run: |
+          # 使ってよいのは GitHub の noreply アドレスだけ（Web 上の操作のコミッターは noreply@github.com になる）
+          ok='(@users\.noreply\.github\.com|^noreply@github\.com)$'
+          bad=$(git log --format='%h %ae %ce' | awk -v ok="$ok" '$2 !~ ok || $3 !~ ok { print $1 }')
+          if [ -n "$bad" ]; then
+            echo "::error::noreply 以外のメールアドレスで記録されたコミットがあります（公開を止めました）: $bad"
+            exit 1
+          fi
+          echo "すべてのコミットが noreply アドレスです"
+
+  deploy:
+    name: 組み立てて公開
+    needs: check-authors
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: サイトを組み立てる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          touch _site/.nojekyll # Jekyll の変換をしない（Unity のファイルをそのまま配る）
+          if gh release view --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern preview.zip --dir "$RUNNER_TEMP"
+            unzip -q "$RUNNER_TEMP/preview.zip" -d _site/preview
+            echo "プレビュー: $(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName) を入れました"
+          else
+            echo "Release がまだないので、エディタだけ公開します"
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,10 @@
+.env
+
+# エディタ・OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Claude Code の個人用設定（自分のパソコンのパスなどが入る）
+.claude/settings.local.json
+CLAUDE.local.md
