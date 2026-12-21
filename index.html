@@ -87,8 +87,7 @@
       <div class="side-label">楽曲</div>
       <!-- 名前を押すと選択。× は楽曲を読み込んでいるときだけ、枠の中に出す -->
       <div class="song-bar">
-        <button type="button" class="song-name" onclick="document.getElementById('audioFile').click()"
-          title="楽曲ファイルを選ぶ（ドロップでも読み込める）">
+        <button type="button" class="song-name" onclick="document.getElementById('audioFile').click()">
           <span class="song-icon">♪</span><span id="sidebarAudioName" class="sidebar-audio-name">楽曲を選択</span>
         </button>
         <button type="button" id="btnRemoveAudio" class="song-remove" onclick="removeAudio()" title="この楽曲を外す" disabled>×</button>
@@ -100,8 +99,7 @@
     <section class="side-section">
       <div class="side-label">譜面ファイル</div>
       <div class="file-actions">
-        <button type="button" class="btn-ghost" onclick="document.getElementById('jsonFileInput').click()"
-          title="譜面ファイルを読み込む（ドロップでも読み込める）">読込</button>
+        <button type="button" class="btn-ghost" onclick="document.getElementById('jsonFileInput').click()">読込</button>
         <button type="button" class="btn-ghost" onclick="saveTempData()" data-shortcut="save" data-label="編集中の譜面をファイルに保存">保存</button>
         <button type="button" class="btn-ghost" onclick="exportData()" data-shortcut="export" data-label="ゲーム用に出力">出力</button>
       </div>
@@ -118,18 +116,16 @@
 
     <section class="side-section">
       <div class="side-label">プレビュー</div>
-      <button id="btnPreview" class="btn-ghost btn-wide" onclick="openPreview()"
-        title="ゲームと同じ画面で動きを確かめる（オート / テストプレイ）">ゲーム画面で確認</button>
+      <button id="btnPreview" class="btn-ghost btn-wide" onclick="openPreview()">ゲーム画面で確認</button>
     </section>
 
     <section class="side-section">
-      <div class="side-label">譜面</div>
       <div class="chart-basic">
-        <label class="field" title="譜面の基本 BPM">
+        <label class="field">
           <span>BPM</span>
           <input type="number" id="bpmInput" value="120" step="0.1" onfocus="rememberChartValue(this)" onchange="commitChartValue(this, 'bpm')">
         </label>
-        <label class="field" title="曲の頭から譜面の 0 小節目までのずれ (ms)">
+        <label class="field">
           <span>Offset (ms)</span>
           <input type="number" id="audioOffsetInput" value="0" step="10" onfocus="rememberChartValue(this)" onchange="commitChartValue(this, 'offset')">
         </label>
@@ -139,14 +135,14 @@
     <section class="side-section">
       <div class="side-label">音量（エディタ）</div>
       <div class="volume-group">
-        <div class="volume-row" title="エディタで鳴らす楽曲の音量">
+        <div class="volume-row">
           <span class="volume-label">楽曲</span>
           <input type="range" id="audioVolume" min="0" max="100" step="1" value="100"
             oninput="syncAudioVolume(this.value)">
           <input type="number" id="audioVolumeNumber" min="0" max="100" step="1" value="100"
             oninput="syncAudioVolume(this.value)">
         </div>
-        <div class="volume-row" title="エディタで鳴らすヒット音の音量（プレビューのタップ音は設定で変える）">
+        <div class="volume-row">
           <span class="volume-label">ヒット音</span>
           <input type="range" id="hitsoundVolume" min="0" max="200" step="1" value="100"
             oninput="syncHitSoundVolume(this.value, true)">
@@ -164,8 +160,8 @@
     </section>
 
     <div class="side-footer">
-      <button type="button" class="btn-footer" onclick="openSettingsModal()" title="設定">⚙ 設定</button>
-      <button type="button" class="btn-footer" onclick="openHelpModal()" data-shortcut="help" data-label="ショートカットとコマンドの一覧">? ヘルプ</button>
+      <button type="button" class="btn-footer" onclick="openSettingsModal()">⚙ 設定</button>
+      <button type="button" class="btn-footer" onclick="openHelpModal()">? ヘルプ</button>
     </div>
   </div>
   <div id="custom-context-menu"></div>

@@ -1186,8 +1186,8 @@ button.btn-preview:hover {
 .side-section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 0;
+  gap: 5px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1196,8 +1196,24 @@ button.btn-preview:hover {
 }
 
 .side-section-grow {
-  flex: 1 0 auto; /* 余った高さはエラー欄に回す。足りないときは縮めず、サイドバーをスクロールさせる（下の設定・ヘルプに重ならないように） */
+  flex: 1 1 0; /* 余った高さはエラー欄に回す。足りないときはエラー欄の中をスクロール（サイドバーはスクロールさせない） */
+  min-height: 34px;
   border-bottom: none;
+}
+
+.side-section-grow #error-panel,
+.side-section-grow #error-panel.has-errors {
+  min-height: 0;
+  max-height: 100%;
+}
+
+.side-section-grow #error-panel.has-errors {
+  flex: 1 1 auto;
+}
+
+.side-section-grow #error-list {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .side-section {
@@ -1206,6 +1222,7 @@ button.btn-preview:hover {
 
 .side-label {
   font-size: 11px;
+  line-height: 1.2;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1230,7 +1247,7 @@ button.btn-preview:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   text-align: left;
   background: transparent;
   border: none;
@@ -1304,7 +1321,7 @@ button.btn-ghost:hover {
 
 .play-row button {
   flex: 1;
-  padding: 9px 0;
+  padding: 7px 0;
 }
 
 .play-row #btnPlayCurrent {
@@ -1313,7 +1330,7 @@ button.btn-ghost:hover {
 
 button.btn-wide {
   width: 100%;
-  padding: 8px 0;
+  padding: 6px 0;
 }
 
 /* 一番下: 設定とヘルプ */
@@ -1321,13 +1338,13 @@ button.btn-wide {
   flex-shrink: 0;
   display: flex;
   gap: 6px;
-  padding-top: 10px;
+  padding-top: 6px;
   border-top: 1px solid var(--border-subtle);
 }
 
 button.btn-footer {
   flex: 1;
-  padding: 6px 0;
+  padding: 4px 0;
   background: transparent;
   border: none;
   color: var(--text-secondary);
@@ -1922,4 +1939,15 @@ kbd {
 
 .side-heading-label {
   cursor: help; /* ホバーでコマンドの使い方を出す */
+}
+
+/* 画面が低いときは、右サイドバーの見出しを隠して詰める（スクロールしないで収める） */
+@media (max-height: 600px) {
+  #sidebar-right .side-label {
+    display: none;
+  }
+
+  #sidebar-right .side-section {
+    padding: 5px 0;
+  }
 }
