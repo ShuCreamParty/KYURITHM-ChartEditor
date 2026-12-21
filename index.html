@@ -50,13 +50,12 @@
     <!-- コマンド: 1 行の入力と結果。出力の履歴は ▾ で開いたときだけ -->
     <div id="console-panel">
       <div class="side-heading">
-        <span>コマンド</span>
+        <span class="side-heading-label" data-shortcut="command" data-label="コマンド入力。HELP で一覧">コマンド</span>
         <button type="button" id="cmdLogToggle" class="cmd-log-toggle" onclick="toggleCommandLog()" title="出力の履歴">▾</button>
       </div>
       <div class="cmd-bar">
         <span class="cmd-prompt">&gt;</span>
-        <input type="text" id="cmdInput" autocomplete="off" spellcheck="false" placeholder="/ で入力"
-          data-shortcut="command" data-label="コマンド入力" onkeydown="handleCommand(event)" oninput="updateCommandSuggest()">
+        <input type="text" id="cmdInput" autocomplete="off" spellcheck="false" placeholder="/ で入力" onkeydown="handleCommand(event)" oninput="updateCommandSuggest()">
         <ul id="cmdSuggest" class="cmd-suggest"></ul>
       </div>
       <div id="cmdStatus" class="cmd-status"></div>

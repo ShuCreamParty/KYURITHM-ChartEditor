@@ -1,6 +1,6 @@
 // すぐ出るツールチップ。data-tooltip（と、ふつうの title）を、ブラウザの遅いツールチップの代わりに出す。
 // 「?」（.tip）と設定の項目名・コマンドの結果はすぐ、ほかのボタンなどは少し待ってから出す（マウスを動かすたびにちらつかないように）
-const TOOLTIP_INSTANT_SELECTOR = '.tip, .settings-label, .cmd-status, .keycap';
+const TOOLTIP_INSTANT_SELECTOR = '.tip, .settings-label, .cmd-status, .keycap, .side-heading-label';
 const TOOLTIP_DELAY_MS = 350;
 const TOOLTIP_MARGIN = 8; // 画面の端・要素との間
 
