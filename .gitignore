@@ -5,6 +5,6 @@
 .DS_Store
 Thumbs.db
 
-# Claude Code の個人用設定（自分のパソコンのパスなどが入る）
+# Claude Code の個人用設定
 .claude/settings.local.json
 CLAUDE.local.md

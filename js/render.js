@@ -189,12 +189,15 @@ function draw() {
 
   const renderOrder = ['slide', 'tap', 'hold'];
 
+  ctx.save();
   renderOrder.forEach(type => {
     notes.filter(n => n.type === type).forEach(note => {
       if (note.type === 'slide' && note.endTick <= note.startTick) return;
 
       const isSel = selectedInfoList.some(s => s.note === note);
       const selItem = selectedInfoList.find(s => s.note === note);
+      // キャンバスの外へ運んでいる間は、元の位置のノーツを薄くする（見た目はカーソルについている）
+      ctx.globalAlpha = dragGhost && isSel ? 0.25 : 1;
 
       if (type === 'tap') {
         const x = LANE_OFFSET_X + note.lane * laneWidth;
@@ -313,6 +316,7 @@ function draw() {
       }
     });
   });
+  ctx.restore();
 
   if (redStripePattern) {
     ctx.fillStyle = redStripePattern;

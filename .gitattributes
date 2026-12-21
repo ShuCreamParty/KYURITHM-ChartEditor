@@ -1,4 +1,4 @@
-# フックと Actions の設定は Linux の改行（LF）のままにする（CRLF だと sh が読めない）
+# フックと Actions の設定は Linux の改行のままにする
 .githooks/* text eol=lf
 *.yml text eol=lf
 *.sh text eol=lf

@@ -353,7 +353,15 @@ canvas.addEventListener('mousemove', (e) => {
   draw();
 });
 
-window.addEventListener('mouseup', () => {
+window.addEventListener('mouseup', (e) => {
+  // ノーツを左サイドバーの上で離したら消す（ドラッグを始めたときの記録で、1回の Undo で戻る）
+  if (dragTarget && !isPlaying && isOverTrash(e)) {
+    trashDraggedNotes();
+    dragTarget = null;
+    return;
+  }
+  endTrashDrag();
+
   if (selectionBox.active) {
     const rx = Math.min(selectionBox.startX, selectionBox.currentX);
     const ry = Math.min(selectionBox.startY, selectionBox.currentY);

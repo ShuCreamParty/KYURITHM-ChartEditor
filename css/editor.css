@@ -1,5 +1,4 @@
 :root {
-  /* 画面の色はこの変数だけを使う（ノーツの色はゲームに合わせた別物なので js の NOTE_COLORS とパレットの色バーに置く） */
   --bg-base: #0b0e14;
   --bg-surface: #11161f;
   --bg-elevated: #181f2c;
@@ -107,7 +106,6 @@ body.playing-locked #btnStop {
 }
 
 .palette-btn.active {
-  /* 左端のノーツの色バーは残す（左以外の枠だけ色を変える） */
   border-top-color: var(--accent-border);
   border-right-color: var(--accent-border);
   border-bottom-color: var(--accent-border);
@@ -759,7 +757,7 @@ button.btn-success:hover {
 }
 
 
-/* ===== 設定画面（左にタブ、真ん中に中身。ゆとりを持たせた大きさ） ===== */
+/* ===== 設定画面 ===== */
 #modal-settings {
   width: 820px;
   height: 640px;
@@ -805,7 +803,7 @@ button.btn-success:hover {
 .settings-panels {
   flex: 1;
   min-width: 0;
-  overflow-y: auto; /* 収まらないタブだけ縦にスクロール */
+  overflow-y: auto;
   padding-right: 6px;
 }
 
@@ -825,7 +823,7 @@ button.btn-success:hover {
   gap: 16px;
   min-height: 48px;
   padding: 8px 4px;
-  border-bottom: 1px solid var(--border-subtle); /* 項目ごとの枠はやめ、薄い区切り線だけ */
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .settings-row-danger {
@@ -857,7 +855,6 @@ button.btn-success:hover {
   margin-top: 0;
 }
 
-/* 選択肢を並べたボタン */
 .segmented {
   display: flex;
   gap: 4px;
@@ -876,7 +873,6 @@ button.btn-success:hover {
   color: var(--text-primary);
 }
 
-/* 刻みボタン（−1 −0.1 [値] +0.1 +1） */
 .stepper {
   display: flex;
   align-items: center;
@@ -911,7 +907,6 @@ button.btn-success:hover {
   color: var(--accent);
 }
 
-/* 「プレビュー表示」タブは 2 列で並べる */
 .preview-settings-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -958,7 +953,6 @@ button.btn-success:hover {
   flex: 0 0 auto;
 }
 
-/* プレビューボタン */
 button.btn-preview {
   background: var(--accent);
   border: none;
@@ -970,7 +964,7 @@ button.btn-preview:hover {
   background: var(--accent-hover);
 }
 
-/* ===== プレビューを始める前の画面 ===== */
+/* ===== プレビュー開始前の画面 ===== */
 #modal-preview-start-overlay {
   position: fixed;
   inset: 0;
@@ -1047,7 +1041,7 @@ button.btn-preview:hover {
   cursor: default;
 }
 
-/* ===== プレビュー画面（ゲーム） ===== */
+/* ===== プレビュー画面 ===== */
 #preview-overlay {
   position: fixed;
   inset: 0;
@@ -1055,7 +1049,7 @@ button.btn-preview:hover {
   background: #000;
   display: flex;
   flex-direction: column;
-  visibility: hidden; /* display:none だとゲームの画面の大きさが 0 になるので、隠すだけにする */
+  visibility: hidden;
 }
 
 #preview-overlay.open {
@@ -1133,7 +1127,7 @@ button.btn-preview:hover {
   transition: width 0.2s;
 }
 
-/* ===== アニメーション（控えめに。開くときだけ短く動かし、閉じるときはすぐ消す） ===== */
+/* ===== アニメーション ===== */
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -1144,7 +1138,6 @@ button.btn-preview:hover {
   to { opacity: 1; transform: none; }
 }
 
-/* display: none から表示に変わるたびに動く */
 #modal-settings-overlay,
 #modal-export-overlay,
 #modal-help-overlay,
@@ -1167,7 +1160,6 @@ button.btn-preview:hover {
   animation: fade-in 150ms ease-out;
 }
 
-/* 動きを減らす設定の端末では動かさない（transitionend を待つ処理があるので、0 ではなくごく短くする） */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1178,7 +1170,7 @@ button.btn-preview:hover {
   }
 }
 
-/* ===== 右サイドバー（まとまりごとに小さな見出し。上から 楽曲 / 譜面ファイル / 再生 / プレビュー / 譜面 / 音量 / エラー） ===== */
+/* ===== 右サイドバー ===== */
 #sidebar-right {
   gap: 0;
 }
@@ -1196,7 +1188,7 @@ button.btn-preview:hover {
 }
 
 .side-section-grow {
-  flex: 1 1 0; /* 余った高さはエラー欄に回す。足りないときはエラー欄の中をスクロール（サイドバーはスクロールさせない） */
+  flex: 1 1 0; 
   min-height: 34px;
   border-bottom: none;
 }
@@ -1227,7 +1219,6 @@ button.btn-preview:hover {
   color: var(--text-secondary);
 }
 
-/* 楽曲: 入力欄のような 1 つの枠。× は枠の中の右端（楽曲があるときだけ） */
 .song-bar {
   display: flex;
   align-items: stretch;
@@ -1313,7 +1304,6 @@ button.btn-ghost:hover {
   background: var(--bg-hover);
 }
 
-/* 再生: 再生（青）を広く、最初からを横に。再生中は停止だけ */
 .play-row {
   display: flex;
   gap: 6px;
@@ -1333,7 +1323,6 @@ button.btn-wide {
   padding: 6px 0;
 }
 
-/* 一番下: 設定とヘルプ */
 .side-footer {
   flex-shrink: 0;
   display: flex;
@@ -1403,7 +1392,6 @@ button.btn-footer:hover {
   text-align: right;
 }
 
-/* エラー: 0 件のときは静かに 1 行、1 件以上のときだけ赤くして一覧を出す */
 #error-panel {
   flex: 0 0 auto;
   min-height: 0;
@@ -1448,7 +1436,7 @@ button.btn-footer:hover {
   display: block;
 }
 
-/* ===== 設定画面（どのタブも同じ幅・1 列） ===== */
+/* ===== 設定画面 ===== */
 .settings-tabs {
   width: 140px;
 }
@@ -1460,24 +1448,21 @@ button.btn-footer:hover {
 
 
 .settings-footer {
-  margin-top: 20px; /* 内容のすぐ下に、余白と区切り線をはさんで置く */
+  margin-top: 20px;
   padding: 14px 4px 4px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   justify-content: flex-end;
 }
 
-/* 最後の項目の区切り線は、下の区切り線と重なるので消す */
 .settings-list:has(+ .settings-footer) > .settings-row:last-child {
   border-bottom: none;
 }
 
-/* 操作はすべて右端にそろえる（トグルスイッチは右寄せ、刻みボタンや選択肢は右端まで伸ばす） */
 .settings-control {
   align-items: flex-end;
 }
 
-/* キーキャップのように幅が要る項目は、項目名の下に全幅で並べる */
 .settings-row-wide {
   flex-direction: column;
   align-items: stretch;
@@ -1497,11 +1482,10 @@ button.btn-footer:hover {
 }
 
 .settings-control > input {
-  width: 140px; /* 数値の入力欄は右端に短く */
+  width: 140px; 
   text-align: right;
 }
 
-/* 補足は「?」のツールチップにだけ出す */
 .tip {
   display: inline-flex;
   align-items: center;
@@ -1518,7 +1502,7 @@ button.btn-footer:hover {
   vertical-align: middle;
 }
 
-/* トグルスイッチ（ON/OFF だけの設定） */
+/* トグルスイッチ */
 .switch {
   position: relative;
   width: 38px;
@@ -1575,7 +1559,7 @@ button.btn-outline-danger:hover {
   background: var(--danger-soft);
 }
 
-/* ===== ファイルのドロップ（ドラッグ中だけ出す） ===== */
+/* ===== ファイルのドロップ ===== */
 #drop-overlay {
   position: fixed;
   inset: 0;
@@ -1602,7 +1586,7 @@ button.btn-outline-danger:hover {
   font-weight: 600;
 }
 
-/* ===== テストプレイのキー割り当て（キーキャップを 1 行に並べる） ===== */
+/* ===== テストプレイのキー割り当て ===== */
 .keycap-row {
   display: flex;
   justify-content: center;
@@ -1610,7 +1594,6 @@ button.btn-outline-danger:hover {
   align-self: stretch;
 }
 
-/* 真ん中（左手と右手の境目）を少し空ける */
 .keycap.keycap-split {
   margin-left: 14px;
 }
@@ -1628,7 +1611,7 @@ button.btn-outline-danger:hover {
   cursor: pointer;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  border-bottom-width: 2px; /* キーの段差に見せる */
+  border-bottom-width: 2px;
   border-radius: 4px;
   color: var(--text-primary);
 }
@@ -1649,7 +1632,7 @@ button.btn-small {
   font-size: 11px;
 }
 
-/* ===== コマンド欄（分割数のすぐ下。見出しと区切り線で見つけやすく。出力の履歴は ▾ で開く） ===== */
+/* ===== コマンド欄 ===== */
 #console-panel {
   flex: 0 1 auto;
   min-height: 0;
@@ -1736,13 +1719,13 @@ button.btn-small {
   color: var(--text-primary);
 }
 
-/* 候補（入力欄の上に出す） */
+/* サジェスト */
 .cmd-suggest {
   display: none;
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% + 4px); /* 入力欄の下に出す */
+  top: calc(100% + 4px);
   z-index: 50;
   max-height: 240px;
   overflow-y: auto;
@@ -1813,7 +1796,7 @@ kbd {
   border-bottom-width: 1px;
 }
 
-/* ===== ヘルプ（ショートカットとコマンドの一覧） ===== */
+/* ===== ヘルプ ===== */
 #modal-help-overlay {
   position: fixed;
   inset: 0;
@@ -1900,10 +1883,10 @@ kbd {
 }
 
 #helpShortcuts .help-list {
-  grid-template-columns: 150px 1fr; /* 見出しが変わってもキーの列をそろえる */
+  grid-template-columns: 150px 1fr; 
 }
 
-/* ===== すぐ出るツールチップ（tooltip.js） ===== */
+/* ===== ツールチップ ===== */
 #tooltip {
   position: fixed;
   z-index: 5000;
@@ -1938,10 +1921,9 @@ kbd {
 
 
 .side-heading-label {
-  cursor: help; /* ホバーでコマンドの使い方を出す */
+  cursor: help;
 }
 
-/* 画面が低いときは、右サイドバーの見出しを隠して詰める（スクロールしないで収める） */
 @media (max-height: 600px) {
   #sidebar-right .side-label {
     display: none;
@@ -1950,4 +1932,37 @@ kbd {
   #sidebar-right .side-section {
     padding: 5px 0;
   }
+}
+
+#sidebar-left {
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+}
+#sidebar-left.trash-hover {
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+#sidebar-left.trash-hover > * {
+  opacity: 0.5;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.85;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.drag-ghost canvas {
+  display: block;
+}
+.drag-ghost-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0 6px;
 }

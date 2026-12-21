@@ -7,7 +7,8 @@
 //
 // エディタとゲームのやりとり（ゲーム側の PreviewBridge と合わせる）
 //   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ ('PreviewBridge', 'StopPreview', '')
-//     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, startTick, leadInTicks, settings: プレビューの設定 }
+//     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, audioName: 楽曲のファイル名（拡張子で音源の種類を決める）,
+//              startTick, leadInTicks, settings: プレビューの設定 }
 //     settings の形は settings.js の getPreviewGameSettings（mode / hiSpeed / songOffsetMs / judgeOffsetMs / display / input）
 //   ゲーム → エディタ: window.kyurithmPreview.onEvent(type, json)
 //     ready（指示を受け付けられるようになった）／ position（{ tick }: いまの位置）／ ended（曲が終わった）
@@ -120,6 +121,7 @@ function buildPreviewRequest() {
   return {
     chart: buildChartData(),
     audioUrl: previewAudioUrl,
+    audioName: loadedAudioFileName,
     startTick: previewSettings.startFrom === 'start' ? 0 : Math.round(getCurrentJudgeTick()),
     leadInTicks: PREVIEW_LEAD_IN_TICKS,
     settings: getPreviewGameSettings()
