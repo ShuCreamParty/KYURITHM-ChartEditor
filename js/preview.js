@@ -292,7 +292,7 @@ function setPreviewBarNumber(tick) {
   const el = document.getElementById('previewBarNumber');
   if (typeof tick !== 'number') { el.textContent = ''; return; }
   const bar = tick < 0 ? Math.floor(tick / BASE_TICKS) + 1 : getBarAtTick(tick).number;
-  el.textContent = `小節 ${bar}`;
+  el.innerHTML = `<small>小節</small>${bar}`;
 }
 
 function setPreviewLoading(progress) {

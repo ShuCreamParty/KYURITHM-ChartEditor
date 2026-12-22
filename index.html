@@ -255,14 +255,17 @@
   <!-- プレビュー -->
   <div id="preview-overlay">
     <div class="preview-bar">
-      <span class="preview-title">プレビュー</span>
-      <span id="previewBarNumber" class="preview-bar-number"></span>
-      <span id="previewStatus" class="preview-status"></span>
-      <span class="preview-hint">フルスクリーン推奨</span>
+      <div class="preview-bar-info">
+        <span id="previewBarNumber" class="preview-bar-number"></span>
+        <span id="previewStatus" class="preview-status"></span>
+      </div>
       <div class="preview-bar-buttons">
-        <button type="button" class="btn-secondary" id="previewPauseButton" onclick="togglePreviewPause()" title="一時停止・再開（Space）">一時停止</button>
-        <button type="button" class="btn-secondary" onclick="restartPreview()" title="もう一度最初から（Shift+R）">もう一度</button>
-        <button type="button" class="btn-danger" onclick="closePreview()" title="エディタに戻る（Esc）">閉じる</button>
+        <button type="button" class="btn-ghost" id="previewPauseButton" onclick="togglePreviewPause()" title="一時停止・再開（Space）">一時停止</button>
+        <button type="button" class="btn-ghost" onclick="restartPreview()" title="もう一度最初から（Shift+R）">最初から</button>
+      </div>
+      <div class="preview-bar-end">
+        <span class="preview-hint ">フルスクリーン推奨</span>
+        <button type="button" class="btn-ghost" onclick="closePreview()" title="エディタに戻る（Esc）">終了</button>
       </div>
     </div>
     <div class="preview-stage">
