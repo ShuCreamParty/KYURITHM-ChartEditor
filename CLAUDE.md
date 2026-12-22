@@ -45,7 +45,7 @@
 
 - 総ノーツ数の数え方（`getNoteCounts`。書き出すときに `meta.totalNotes` に入り、ゲームは読み込み時に自分の数え方と比べて警告を出す）
 - 時間とレーン: 1小節 = 1920tick、1拍 = 480tick、`lane` 0〜31 と `width`
-- スライドの判定間隔（その位置の BPM で決まる）・曲がり方（直線・内曲がり・外曲がり）・分岐
+- スライドの判定間隔（その位置の BPM で決まる）・曲がり方（直線・内曲がり・外曲がり）・分岐（付き先の `parentMidId` は中間の id か、親の始点・終点の `'start'` / `'end'`。接続点は親の点として判定し、ゲームでは表示も判定もしない。ゲームの `NoteManager.CreateSlide`）
 - 判定なしの中間（`noJudge`。表示・判定・音・ノーツ数なし。一定間隔の判定点を数え直さない。`getSlideJudgePoints` とゲームの `NoteManager.SlideCheckpointTicks`）
 - なくした始点・終点（エディタの中では `startNoJudge` / `endNoJudge`、出力では `sections` の先頭の `from`・最後の `to` の `noJudge`。表示・判定・音・ノーツ数なし。帯と一定間隔の判定点はそのまま。ゲームの `NoteManager.CreateSlide`）
 - スライドの判定点の位置（選んだスライドについて `JUDGE` コマンドで表示する内容 = `formatSlideJudgeReport`）

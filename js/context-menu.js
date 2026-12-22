@@ -313,6 +313,11 @@ canvas.addEventListener('contextmenu', (e) => {
         } else {
           const edge = SLIDE_EDGES[hit.part];
           const removed = !!note[edge.flag];
+          // 始点からは奥へ伸びる分岐（終点を追加）、終点へは手前から合流する分岐（始点を追加）だけ
+          const edgeBranchType = BRANCH_EDGES[hit.part].branchType;
+          if (getBranchCountForMid(note.id, hit.part, edgeBranchType) < MAX_BRANCHES_PER_DIRECTION) {
+            menuHTML += `<div class="menu-item" onclick="addBranchByMenu('${hit.part}', '${edgeBranchType}')">分岐を追加（${edgeBranchType === 'end' ? '終点' : '始点'}を追加）</div>`;
+          }
           menuHTML += `<div class="menu-item" onclick="setSlideEdgeRemoved('${note.id}', '${hit.part}', ${!removed})">${edge.label}を${removed ? '戻す' : 'なくす'}</div>`;
           menuHTML += `<div class="menu-item" onclick="convertSlideEdgeToHold('${note.id}', '${hit.part}')">${edge.label}を HOLD に変換</div>`;
           menuHTML += `<div class="menu-item" onclick="ctxMenuAction('selectAll')">全体選択に切り替え</div>`;
@@ -371,6 +376,7 @@ function getNextSectionsFromPart(note, part, midId) {
         lane: nodes[1].lane
       });
     }
+    pushBranchFirstSections(sections, note.id, 'start');
   } else if (part === 'mid' && midId !== undefined && note.intermediates) {
     const currentMid = note.intermediates.find(m => m.id === midId);
     if (!currentMid) return [];
@@ -395,22 +401,7 @@ function getNextSectionsFromPart(note, part, midId) {
       });
     }
 
-    const childBranches = notes.filter(n => n.parentId === note.id && n.parentMidId === currentMid.id && n.branchType === 'end');
-    childBranches.forEach(cb => {
-      const cbNodes = [
-        { lane: cb.startLane, width: cb.startWidth, tick: cb.startTick },
-        ...(cb.intermediates || []),
-        { lane: cb.endLane, width: cb.endWidth, tick: cb.endTick }
-      ].sort((a,b) => a.tick - b.tick);
-
-      if (cbNodes.length > 1) {
-        sections.push({
-          noteId: cb.id,
-          sectionIndex: 0,
-          lane: cbNodes[1].lane
-        });
-      }
-    });
+    pushBranchFirstSections(sections, note.id, currentMid.id);
   }
 
   sections.sort((a, b) => a.lane - b.lane);
@@ -419,6 +410,26 @@ function getNextSectionsFromPart(note, part, midId) {
   });
 
   return sections;
+}
+
+// 付き先（中間の id か 'start'）から奥へ伸びる分岐の最初の区間を sections に足す
+function pushBranchFirstSections(sections, parentId, anchorId) {
+  const childBranches = notes.filter(n => n.parentId === parentId && n.parentMidId === anchorId && n.branchType === 'end');
+  childBranches.forEach(cb => {
+    const cbNodes = [
+      { lane: cb.startLane, width: cb.startWidth, tick: cb.startTick },
+      ...(cb.intermediates || []),
+      { lane: cb.endLane, width: cb.endWidth, tick: cb.endTick }
+    ].sort((a,b) => a.tick - b.tick);
+
+    if (cbNodes.length > 1) {
+      sections.push({
+        noteId: cb.id,
+        sectionIndex: 0,
+        lane: cbNodes[1].lane
+      });
+    }
+  });
 }
 
 function toggleSubmenu(e) {
@@ -555,7 +566,7 @@ function pasteNotes() {
 
     if (copy.parentId && noteIdMap.has(copy.parentId)) {
       copy.parentId = noteIdMap.get(copy.parentId);
-      copy.parentMidId = midIdMap.get(copy.parentMidId) || null;
+      copy.parentMidId = isEdgeBranchAnchor(copy.parentMidId) ? copy.parentMidId : (midIdMap.get(copy.parentMidId) || null);
     } else {
       delete copy.parentId;
       delete copy.parentMidId;
@@ -651,6 +662,12 @@ function ctxMenuAction(type) {
         targetSet.add(s.note);
       }
     });
+    // 分岐の付き先と向きが成り立たなくなるので、分岐のあるスライドは上下反転しない
+    if (Array.from(targetSet).some(n => hasBranch(n))) {
+      logConsole('Error: 分岐のあるスライドは上下反転できません。');
+      draw();
+      return;
+    }
 
     let minT = Infinity, maxT = -Infinity;
     targetSet.forEach(n => {
@@ -681,8 +698,6 @@ function ctxMenuAction(type) {
         setSlideFlag(n, 'startNoJudge', n.endNoJudge);
         setSlideFlag(n, 'endNoJudge', oldStartRemoved);
 
-        if (n.branchType === 'end') n.branchType = 'start';
-        else if (n.branchType === 'start') n.branchType = 'end';
 
         if (n.sectionCurves) {
           n.sectionCurves = n.sectionCurves.map(c => {

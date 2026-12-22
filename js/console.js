@@ -34,7 +34,7 @@ const COMMAND_DEFS = [
   { name: 'WIDTH', aliases: [], args: '[幅]', desc: '選択の幅を変える' },
   { name: 'DUP', aliases: ['DUPLICATE'], args: '[小節数]', desc: '選択を複製' },
   { name: 'FLIP', aliases: ['MIRROR'], args: '', desc: '選択を左右反転' },
-  { name: 'FLIPV', aliases: [], args: '', desc: '選択を上下反転' },
+  { name: 'FLIPV', aliases: [], args: '', desc: '選択を上下反転（分岐のあるスライドは不可）' },
   { name: 'QUANTIZE', aliases: [], args: '[分割数]', desc: '選択の時刻を合わせる' },
   { name: 'COUNT', aliases: [], args: '[*/COMBO/種類]', desc: '数を表示' },
   { name: 'SPEC', aliases: [], args: '[項目]', desc: 'ノーツの仕様' },
@@ -81,7 +81,11 @@ JUDGE   選択中スライドの判定位置を表示するコマンド`,
 ・スライド上に置くと中間ノーツになり、1個ごとにノーツ数 +1
 ・同じスライドの始点・中間・終点と同じ位置には置けない
 ・中間ノーツから始点側 / 終点側に分岐を追加できる。各方向 最大${MAX_BRANCHES_PER_DIRECTION}本
-・分岐の接続点は親スライドの中間ノーツとして 1 回だけ数える
+・スライドの始点・終点からも、右クリックの「分岐を追加」で分岐できる。最大${MAX_BRANCHES_PER_DIRECTION}本
+    始点からは奥へ伸びる分岐（終点を追加）だけ、終点へは手前から合流する分岐（始点を追加）だけ
+・分岐の接続点は親スライドの始点・中間・終点として 1 回だけ数える
+    親の点をなくしている・判定なしにしているときは、接続点も判定なし。分岐先のほかの点は自由に決められる
+・分岐のあるスライドは上下反転できない。左右反転はできる
 ・判定なしの中間: パレットの「MID 判定なし」か、中間の右クリック →「判定なしにする」で作る
     判定・ノーツ音・ノーツ数なし。ゲームでは表示せず、エディタでは紫の破線で出す
     始点と終点の間の空間として扱い、一定間隔判定も数え直さない
@@ -115,7 +119,7 @@ TAP + HOLD + SLIDE の始点・中間・一定間隔判定・終点
 ・小節の範囲外にノーツがある
 ・楽曲を読み込んでいるとき、楽曲の長さを超えてノーツがある
 ・スライドの始点/中間/終点が同じ位置に重複している
-・同じ位置でノーツが重なっている。スライドは始点で見る。始点をなくしたスライドは見ない。HOLD は HOLD 同士だけ
+・同じ位置でノーツが重なっている。スライドは始点で見る。始点をなくしたスライドと、分岐の接続点から始まるスライドは見ない。HOLD は HOLD 同士だけ
 ・BPM変更線が同じ位置に重複している
 ・拍子変更線が同じ位置に重複している`,
   TIME: `[時間の単位]
@@ -140,7 +144,7 @@ function formatSlideJudgeReport(n, index) {
   const lines = [`[SLIDE ${index}] ${formatTickPosition(n.startTick)} ~  ノーツ数 ${combo}`];
   points.forEach((p, i) => {
     const bpm = getBpmAtTick(p.tick);
-    const note = p.shared ? '  ※分岐の接続点。親の中間として数える' : '';
+    const note = p.shared ? '  ※分岐の接続点。親の点として数える' : '';
     lines.push(`  ${String(i + 1).padStart(3)}. ${SLIDE_JUDGE_KIND_LABELS[p.kind]}  ${formatTickPosition(p.tick)}  BPM ${bpm}${note}`);
   });
   return lines.join('\n');
@@ -334,7 +338,7 @@ function executeSingleCommand(rawCmd) {
 
         if (copy.parentId && noteIdMap.has(copy.parentId)) {
           copy.parentId = noteIdMap.get(copy.parentId);
-          copy.parentMidId = midIdMap.get(copy.parentMidId) || null;
+          copy.parentMidId = isEdgeBranchAnchor(copy.parentMidId) ? copy.parentMidId : (midIdMap.get(copy.parentMidId) || null);
         } else {
           delete copy.parentId;
           delete copy.parentMidId;

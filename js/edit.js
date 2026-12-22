@@ -117,6 +117,35 @@ function getTreeNotes(node) {
   return result;
 }
 
+// 分岐の付き先（parentMidId）は中間の id か、親の始点・終点（'start' / 'end'）
+// 始点からは終点分岐（奥へ伸びる）だけ、終点へは始点分岐（手前から合流する）だけを付けられる
+// 接続点は親の点として判定する（親の点をなくしていれば判定なし）。ゲームの NoteManager.CreateSlide と合わせる
+const BRANCH_EDGES = {
+  start: { label: '始点', branchType: 'end' },
+  end: { label: '終点', branchType: 'start' },
+};
+
+function isEdgeBranchAnchor(anchorId) {
+  return anchorId === 'start' || anchorId === 'end';
+}
+
+// 分岐の付き先の位置（親の中間・始点・終点）。見つからなければ null
+function getBranchAnchor(parentNote, anchorId) {
+  if (anchorId === 'start') return { lane: parentNote.startLane, width: parentNote.startWidth, tick: parentNote.startTick };
+  if (anchorId === 'end') return { lane: parentNote.endLane, width: parentNote.endWidth, tick: parentNote.endTick };
+  return (parentNote.intermediates || []).find(m => m.id === anchorId) || null;
+}
+
+// 始点が親の点（中間・始点・終点）につながっている分岐か
+function isBranchStartConnect(note) {
+  return note.type === 'slide' && !!note.parentId && !!note.parentMidId && note.branchType === 'end';
+}
+
+// スライドが分岐の親か子なら true（分岐のあるスライドは上下反転できない）
+function hasBranch(note) {
+  return note.type === 'slide' && (!!note.parentId || notes.some(n => n.parentId === note.id));
+}
+
 function getBranchCountForMid(parentId, midId, branchType) {
   return notes.filter(n => n.parentId === parentId && n.parentMidId === midId && n.branchType === branchType).length;
 }
@@ -125,8 +154,8 @@ function syncBranchNodes() {
   notes.forEach(n => {
     if (n.type === 'slide' && n.parentId && n.parentMidId) {
       const parentNote = notes.find(p => p.id === n.parentId);
-      if (parentNote && parentNote.intermediates) {
-        const parentMid = parentNote.intermediates.find(m => m.id === n.parentMidId);
+      if (parentNote) {
+        const parentMid = getBranchAnchor(parentNote, n.parentMidId);
         if (parentMid) {
           if (n.branchType === 'end') {
             n.startLane = parentMid.lane;
@@ -152,14 +181,17 @@ function findSlideForMid(lane, tick) {
   });
 }
 
+// midId: 付き先（中間の id か 'start' / 'end'）
 function addBranch(parentSlide, midId, branchType) {
-  if (!parentSlide || !parentSlide.intermediates) return;
-  const mid = parentSlide.intermediates.find(m => m.id === midId);
+  if (!parentSlide) return;
+  const mid = getBranchAnchor(parentSlide, midId);
   if (!mid) return;
+  if (isEdgeBranchAnchor(midId) && BRANCH_EDGES[midId].branchType !== branchType) return; // 始点から手前・終点から奥へは伸ばせない
+  const anchorLabel = isEdgeBranchAnchor(midId) ? BRANCH_EDGES[midId].label : '中間ノーツ';
 
-  const currentCount = getBranchCountForMid(parentSlide.id, mid.id, branchType);
+  const currentCount = getBranchCountForMid(parentSlide.id, midId, branchType);
   if (currentCount >= MAX_BRANCHES_PER_DIRECTION) {
-    alert(`1つの中間ノーツに追加できる${branchType === 'end' ? '終点' : '始点'}分岐は最大${MAX_BRANCHES_PER_DIRECTION}個までです。`);
+    alert(`1つの${anchorLabel}に追加できる${branchType === 'end' ? '終点' : '始点'}分岐は最大${MAX_BRANCHES_PER_DIRECTION}個までです。`);
     return;
   }
 
@@ -168,7 +200,7 @@ function addBranch(parentSlide, midId, branchType) {
   const offsetLane = (currentCount + 1) * 2;
 
   if (branchType === 'start' && mid.tick < minSpan) {
-    alert(`中間ノーツの時刻が早すぎるため、始点分岐を追加できません。最低でも ${minSpan} ticks の手前余白が必要です。`);
+    alert(`${anchorLabel}の時刻が早すぎるため、始点分岐を追加できません。最低でも ${minSpan} ticks の手前余白が必要です。`);
     return;
   }
 
@@ -181,7 +213,7 @@ function addBranch(parentSlide, midId, branchType) {
       id: Date.now() + Math.random(),
       type: 'slide',
       parentId: parentSlide.id,
-      parentMidId: mid.id,
+      parentMidId: midId,
       branchType: 'end',
       startLane: mid.lane,
       startWidth: mid.width,
@@ -199,7 +231,7 @@ function addBranch(parentSlide, midId, branchType) {
       id: Date.now() + Math.random(),
       type: 'slide',
       parentId: parentSlide.id,
-      parentMidId: mid.id,
+      parentMidId: midId,
       branchType: 'start',
       startLane: targetStartLane,
       startWidth: mid.width,

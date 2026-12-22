@@ -252,11 +252,19 @@ canvas.addEventListener('mousemove', (e) => {
           }
         } else if (item.part === 'start') {
           n.startLane = Math.max(0, Math.min(TOTAL_LANES - n.startWidth, item.initStartLane + deltaLane));
-          const nextLimitTick = (n.intermediates && n.intermediates.length > 0) ? n.intermediates[0].tick : n.endTick;
+          let nextLimitTick = (n.intermediates && n.intermediates.length > 0) ? n.intermediates[0].tick : n.endTick;
+          // 始点から伸びる分岐の次の点も越えない
+          notes.filter(cb => cb.parentId === n.id && cb.parentMidId === 'start').forEach(cb => {
+            nextLimitTick = Math.min(nextLimitTick, (cb.intermediates && cb.intermediates.length > 0) ? Math.min(...cb.intermediates.map(m => m.tick)) : cb.endTick);
+          });
           n.startTick = Math.min(nextLimitTick - minSpan, Math.max(0, item.initStartTick + deltaTick));
         } else if (item.part === 'end') {
           n.endLane = Math.max(0, Math.min(TOTAL_LANES - n.endWidth, item.initEndLane + deltaLane));
-          const prevLimitTick = (n.intermediates && n.intermediates.length > 0) ? n.intermediates[n.intermediates.length - 1].tick : n.startTick;
+          let prevLimitTick = (n.intermediates && n.intermediates.length > 0) ? n.intermediates[n.intermediates.length - 1].tick : n.startTick;
+          // 終点へ合流する分岐の前の点も越えない
+          notes.filter(cb => cb.parentId === n.id && cb.parentMidId === 'end').forEach(cb => {
+            prevLimitTick = Math.max(prevLimitTick, (cb.intermediates && cb.intermediates.length > 0) ? Math.max(...cb.intermediates.map(m => m.tick)) : cb.startTick);
+          });
           n.endTick = Math.max(prevLimitTick + minSpan, item.initEndTick + deltaTick);
         } else if (item.part === 'mid' && item.midId) {
           const mid = n.intermediates.find(m => m.id === item.midId);

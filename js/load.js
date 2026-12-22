@@ -321,6 +321,7 @@ function checkErrors() {
 
       if (isLineNote(a) || isLineNote(b)) continue;
       if (a.startNoJudge || b.startNoJudge) continue; // 始点をなくしたスライドは、始点の位置にノーツを置ける
+      if (isBranchStartConnect(a) || isBranchStartConnect(b)) continue; // 分岐の接続点から始まるスライドの始点は親の点なので見ない
       if ((a.type === 'hold' && b.type !== 'hold') || (b.type === 'hold' && a.type !== 'hold')) continue;
 
       const tickA = a.tick !== undefined ? a.tick : a.startTick;
