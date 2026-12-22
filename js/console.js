@@ -1,4 +1,4 @@
-// 下のコンソールとコマンド
+// コマンド欄のコマンド: 一覧・SPEC の説明・実行
 
 function logConsole(msg) {
   const text = `> ${msg}`;
@@ -9,21 +9,21 @@ function logConsole(msg) {
   document.getElementById('cmdLogsContainer').innerText = consoleLines.join('\n');
   const terminal = document.getElementById('cmdTerminal');
   terminal.scrollTop = terminal.scrollHeight;
-  showCommandStatus(String(msg)); // 1 行の結果表示（command-bar.js）
+  showCommandStatus(String(msg)); // command-bar.js の 1 行の結果表示
 }
 
-// コマンドの一覧。候補の表示（command-bar.js）・ヘルプ（shortcuts.js）・HELP の出力はすべてここから作る。
-// コマンドを足したら、ここと executeSingleCommand の両方に足す。aliases は昔からの別名（互換のため残す）
+// コマンドの一覧。候補・ヘルプはここから作る
+// 足すときは executeSingleCommand にも足す。aliases は互換のために残す昔の名前
 const COMMAND_DEFS = [
   { name: 'GO', aliases: ['GOTO'], args: '[小節]', desc: 'その小節へ移動' },
   { name: 'PLAY', aliases: [], args: '', desc: '今の位置から再生' },
-  { name: 'PLAYSTART', aliases: ['RESTART'], args: '', desc: '最初から再生（1 小節前から）' },
+  { name: 'PLAYSTART', aliases: ['RESTART'], args: '', desc: '最初から再生' },
   { name: 'STOP', aliases: [], args: '', desc: '停止' },
   { name: 'PREVIEW', aliases: [], args: '', desc: 'プレビューを開く' },
   { name: 'SAVE', aliases: [], args: '', desc: '一時保存' },
   { name: 'EXPORT', aliases: [], args: '', desc: '出力' },
   { name: 'ZOOM', aliases: [], args: '[20-800%]', desc: '譜面の拡大率' },
-  { name: 'HISPEED', aliases: ['SPEED'], args: '[20-800%]', desc: '譜面速度（再生時の拡大率）' },
+  { name: 'HISPEED', aliases: ['SPEED'], args: '[20-800%]', desc: '譜面速度' },
   { name: 'OFFSET', aliases: ['TIMING'], args: '[ms]', desc: '楽曲のオフセット' },
   { name: 'BPM', aliases: [], args: '[値]', desc: '基本 BPM' },
   { name: 'SPLIT', aliases: [], args: '[分割数]', desc: '小節の分割数' },
@@ -46,9 +46,9 @@ const COMMAND_DEFS = [
   { name: 'HELP', aliases: ['?'], args: '', desc: 'ショートカットとコマンドの一覧' },
 ];
 
-// SPEC コマンドで表示する仕様説明。ノーツ数の計算などを変えたときはここも更新する。
+// SPEC コマンドの説明。ノーツ数の数え方などゲームと合わせる仕様を変えたら、ここも直す
 const NOTE_SPECS = {
-  '': `ノーツ仕様 (SPEC [項目] で詳細を表示)
+  '': `ノーツ仕様。SPEC [項目] で詳細を表示
 TAP     タップノーツ
 HOLD    ホールドノーツ
 SLIDE   スライドノーツ・判定間隔
@@ -58,77 +58,75 @@ SIGN    拍子変更線
 COMBO   総ノーツ数の数え方
 ERROR   エラーになる条件
 TIME    時間の単位
-JUDGE   (コマンド) 選択中スライドの判定位置を表示`,
+JUDGE   選択中スライドの判定位置を表示するコマンド`,
   TAP: `[TAP]
 ・1個置くごとにノーツ数 +1
 ・同じ位置で TAP / SLIDE の始点と重なるとエラー`,
   HOLD: `[HOLD]
 ・1個置くごとにノーツ数 +1
-・同じ位置で他の HOLD と重なるとエラー (TAP / SLIDE とは重ねられる)`,
+・同じ位置で他の HOLD と重なるとエラー。TAP / SLIDE とは重ねられる`,
   SLIDE: `[SLIDE]
-・ノーツ数 = 始点 + 中間の数 (判定なしの中間は数えない) + 一定間隔判定の数 + 終点
+・ノーツ数 = 始点 + 中間 + 一定間隔判定 + 終点。判定なしの中間は数えない
 ・どれだけ短いスライドでも、始点と終点の 2 は必ず付く
-・一定間隔判定の間隔 (判定位置の BPM で決まる)
+・一定間隔判定の間隔は、判定位置の BPM で決まる
     BPM 120 未満        16分 (${BASE_TICKS / 16} tick)
     BPM 120 以上240未満  8分 (${BASE_TICKS / 8} tick)
     BPM 240 以上         4分 (${BASE_TICKS / 4} tick)
-・間隔は始点・中間ごとに数え直す (中間が密集していると判定は途中で区切られる)
-  判定なしの中間では数え直さない (SPEC MID)
+・間隔は始点・中間ごとに数え直す。判定なしの中間では数え直さない
 ・次の始点/中間/終点と同じ位置になる判定は追加しない
 ・途中で BPM が変わった場合、変わった後の最初の判定から新しい間隔になる
 ・JUDGE コマンドで選択中スライドの判定位置を確認できる`,
   MID: `[MID / 分岐]
 ・スライド上に置くと中間ノーツになり、1個ごとにノーツ数 +1
-・同じスライドの始点・中間・終点と同じ位置には置けない (重なるとエラー)
-・中間ノーツから始点側 / 終点側に分岐を追加できる (各方向 最大${MAX_BRANCHES_PER_DIRECTION}本)
+・同じスライドの始点・中間・終点と同じ位置には置けない
+・中間ノーツから始点側 / 終点側に分岐を追加できる。各方向 最大${MAX_BRANCHES_PER_DIRECTION}本
 ・分岐の接続点は親スライドの中間ノーツとして 1 回だけ数える
-・判定なしの中間 (パレットの MID(判定なし)、または中間を右クリック →「判定なしにする」)
-    判定・ノーツ音・ノーツ数なし。ゲームでは表示されない (エディタでは紫の破線)
+・判定なしの中間: パレットの MID(判定なし) か、中間の右クリック →「判定なしにする」で作る
+    判定・ノーツ音・ノーツ数なし。ゲームでは表示せず、エディタでは紫の破線で出す
     始点と終点の間の空間として扱い、一定間隔判定も数え直さない
-    音を鳴らさずにスライドを曲げたり、中間ノーツででこぼこに見せないために使う
-    分岐もつなげられる (接続点には判定も音も無い)`,
+    分岐もつなげられる。接続点には判定も音も無い`,
   BPM: `[BPM変更線]
-・曲の途中でテンポが変わる位置に置き、そこから後ろの BPM を変更する (それより前には影響しない)
-・変わるのはノーツが来るタイミング(秒)だけ。ゲーム画面ではノーツの流れる速さは常に一定で、
-  ソフラン(速度変化)にはならない。テンポが上がるとノーツの間隔が詰まって見える
-・エディタの再生プレビューは拍を基準に流れるため、テンポが上がるとスクロールが速くなる
-  (ゲームの見え方とは異なる)
+・曲の途中でテンポが変わる位置に置き、そこから後ろの BPM を変更する
+・変わるのはノーツが来るタイミングだけ。ゲーム画面ではノーツの流れる速さは常に一定で、
+  ソフランにはならない。テンポが上がるとノーツの間隔が詰まって見える
+・エディタの再生プレビューは拍を基準に流れるため、テンポが上がるとスクロールが速くなる。
+  ゲームの見え方とは異なる
 ・新しく置いた線の初期値は、その位置で使われている BPM
 ・同じ位置に 2 本以上あるとエラー
 ・ノーツ数には含まれない
-・スライドの判定間隔にも影響する (SPEC SLIDE)`,
+・スライドの判定間隔にも影響する`,
   SIGN: `[拍子変更線]
-・小節の長さを変える (例: 3/4 なら 1小節 = ${BASE_TICKS * 3 / 4} tick)。最初は 4/4
+・小節の長さを変える。最初は 4/4 で、3/4 なら 1小節 = ${BASE_TICKS * 3 / 4} tick
 ・線のある位置から新しい小節が始まる。線が小節の途中にあると、その前の小節は途中で切れる
-・変わるのは小節線の位置と小節番号だけ。ノーツが来るタイミング(秒)や流れる速さは変わらない
+・変わるのは小節線の位置と小節番号だけ。ノーツが来るタイミングや流れる速さは変わらない
 ・ゲームの小節線も同じ位置に引かれる
-・分割数の線は、どの小節も頭から 1小節(4/4)÷分割数 の刻みで引く (置く位置もこの線に合わせる)
-・拍は分母の音符で数える (6/8 なら 8分音符が 1拍)
+・分割数の線は、どの小節も頭から 4/4 の 1小節÷分割数 の刻みで引き、置く位置もこれに合わせる
+・拍は分母の音符で数える。6/8 なら 8分音符が 1拍
 ・新しく置いた線の初期値は、その位置で使われている拍子。右クリックで変更する
 ・同じ位置に 2 本以上あるとエラー
 ・ノーツ数には含まれない`,
   COMBO: `[総ノーツ数]
-TAP + HOLD + SLIDE (始点 + 中間 + 一定間隔判定 + 終点。判定なしの中間は含まない)
-・BPM変更線・拍子変更線は含まない
+TAP + HOLD + SLIDE の始点・中間・一定間隔判定・終点
+・判定なしの中間・BPM変更線・拍子変更線は含まない
 ・COUNT コマンドで現在の譜面の値と内訳を確認できる
 ・出力ファイルの meta.totalNotes にも同じ値が入る`,
   ERROR: `[エラー条件] エラーがあると再生・出力できない
 ・小節の範囲外にノーツがある
-・楽曲の長さを超えてノーツがある (楽曲読み込み時のみ)
+・楽曲を読み込んでいるとき、楽曲の長さを超えてノーツがある
 ・スライドの始点/中間/終点が同じ位置に重複している
-・同じ位置でノーツが重なっている (スライドは始点で判定、HOLD は HOLD 同士のみ)
+・同じ位置でノーツが重なっている。スライドは始点で見て、HOLD は HOLD 同士だけ
 ・BPM変更線が同じ位置に重複している
 ・拍子変更線が同じ位置に重複している`,
   TIME: `[時間の単位]
-・1小節 = ${BASE_TICKS} tick (4/4 のとき。拍子変更線で変わる)、4分音符 = ${BASE_TICKS / 4} tick
-・秒数 = tick / (BPM × 8)  (BPM変更線ごとに区間を分けて計算)
+・1小節 = ${BASE_TICKS} tick、4分音符 = ${BASE_TICKS / 4} tick。小節の長さは拍子変更線で変わる
+・秒数 = tick / (BPM × 8)。BPM変更線ごとに区間を分けて計算する
 ・オフセット(ms)は楽曲の再生位置を前後にずらす
 ・ゲームではこの秒数を基準に、ノーツを一定の速さで流す`
 };
 
 const SLIDE_JUDGE_KIND_LABELS = { start: '始点', mid: '中間', tick: '判定', end: '終点' };
 
-// 拍は拍子の分母の音符で数える（6/8 なら 8分音符が 1拍）
+// 拍は拍子の分母の音符で数える。6/8 なら 8分音符が 1拍
 function formatTickPosition(tick) {
   const bar = getBarAtTick(tick);
   const beat = (tick - bar.start) / (BASE_TICKS / bar.denominator) + 1;
@@ -141,7 +139,7 @@ function formatSlideJudgeReport(n, index) {
   const lines = [`[SLIDE ${index}] ${formatTickPosition(n.startTick)} ~  ノーツ数 ${combo}`];
   points.forEach((p, i) => {
     const bpm = getBpmAtTick(p.tick);
-    const note = p.shared ? '  ※分岐の接続点 (親の中間として数える)' : '';
+    const note = p.shared ? '  ※分岐の接続点。親の中間として数える' : '';
     lines.push(`  ${String(i + 1).padStart(3)}. ${SLIDE_JUDGE_KIND_LABELS[p.kind]}  ${formatTickPosition(p.tick)}  BPM ${bpm}${note}`);
   });
   return lines.join('\n');
@@ -153,13 +151,12 @@ function executePipelineCommands(pipelineRaw) {
     return;
   }
   const commands = pipelineRaw.split('|').map(c => c.trim()).filter(c => c.length > 0);
-  // UNDO / REDO を含むときは履歴そのものを動かすので、まとめずにそのまま実行する
+  // UNDO / REDO は履歴そのものを動かすので、まとめずに実行する
   if (commands.some(c => /^(UNDO|REDO)\b/i.test(c))) {
     commands.forEach(cmdStr => executeSingleCommand(cmdStr));
     return;
   }
-  // 譜面を変えたコマンドだけを、| でつないだ分まとめて 1 回の取り消しで戻せるようにする。
-  // 実行の前後で譜面（ノーツ・BPM・オフセット）を比べ、変わっていたときだけ記録する（GO や COUNT などは記録しない）
+  // | でつないだ分を 1 回の取り消しで戻せるようにする。譜面が変わったときだけ記録する
   syncBranchNodes();
   const before = chartSnapshot();
   undoBatchDepth++;
@@ -208,7 +205,7 @@ function executeSingleCommand(rawCmd) {
   if (cmdUpper === 'EXPERIMENTAL' || cmdUpper === 'EXP') {
     const arg = (tokens[1] || '').toUpperCase();
     if (arg === '') {
-      logConsole(`試験的機能: ${experimentalEnabled ? 'ON' : 'OFF'}  (EXPERIMENTAL ON / OFF で切り替え)`);
+      logConsole(`試験的機能: ${experimentalEnabled ? 'ON' : 'OFF'}。EXPERIMENTAL ON / OFF で切り替え`);
     } else if (arg === 'ON' || arg === 'OFF') {
       setExperimental(arg === 'ON');
       logConsole(`試験的機能 ${arg}`);
@@ -225,7 +222,7 @@ function executeSingleCommand(rawCmd) {
       setHiSpeed(percent);
       logConsole(`譜面速度 ${clampZoomPercent(percent)}%`);
     } else {
-      logConsole(`Error: HISPEED は ${MIN_ZOOM_PERCENT}~${MAX_ZOOM_PERCENT} (%) の範囲で指定してください。`);
+      logConsole(`Error: HISPEED は ${MIN_ZOOM_PERCENT}~${MAX_ZOOM_PERCENT}% の範囲で指定してください。`);
     }
     return;
   }
@@ -244,9 +241,9 @@ function executeSingleCommand(rawCmd) {
       }
     });
     targetSet.forEach(n => {
-      if (n.lane !== undefined) n.lane = Math.max(0, Math.min(TOTAL_LANES - (n.width||1), n.lane + dL));
-      if (n.startLane !== undefined) n.startLane = Math.max(0, Math.min(TOTAL_LANES - (n.startWidth||1), n.startLane + dL));
-      if (n.endLane !== undefined) n.endLane = Math.max(0, Math.min(TOTAL_LANES - (n.endWidth||1), n.endLane + dL));
+      if (n.lane !== undefined) n.lane = Math.max(0, Math.min(TOTAL_LANES - (n.width || 1), n.lane + dL));
+      if (n.startLane !== undefined) n.startLane = Math.max(0, Math.min(TOTAL_LANES - (n.startWidth || 1), n.startLane + dL));
+      if (n.endLane !== undefined) n.endLane = Math.max(0, Math.min(TOTAL_LANES - (n.endWidth || 1), n.endLane + dL));
       if (n.intermediates) n.intermediates.forEach(m => m.lane = Math.max(0, Math.min(TOTAL_LANES - m.width, m.lane + dL)));
     });
     draw();
@@ -287,7 +284,7 @@ function executeSingleCommand(rawCmd) {
     saveState();
     const interval = BASE_TICKS / splitVal;
 
-    const targetList = selectedInfoList.length > 0 ? selectedInfoList.map(s=>s.note) : notes;
+    const targetList = selectedInfoList.length > 0 ? selectedInfoList.map(s => s.note) : notes;
     targetList.forEach(n => {
       if (n.tick !== undefined) n.tick = snapTick(n.tick, interval);
       if (n.startTick !== undefined) n.startTick = snapTick(n.startTick, interval);
@@ -377,7 +374,7 @@ function executeSingleCommand(rawCmd) {
     });
     invalidateBpmCache();
     draw();
-    logConsole(`${dBars} 小節移動（つながった分岐も）`);
+    logConsole(`${dBars} 小節移動`);
     return;
   }
 
@@ -407,7 +404,7 @@ function executeSingleCommand(rawCmd) {
     if (targetKey === 'all' || targetKey === '*') {
       selectedInfoList = notes.map(n => ({ note: n, mode: 'all' }));
     } else {
-      selectedInfoList = notes.filter(n => n.type === targetKey).map(n => ({ note: n, mode: (n.type==='slide')?'all':'part' }));
+      selectedInfoList = notes.filter(n => n.type === targetKey).map(n => ({ note: n, mode: n.type === 'slide' ? 'all' : 'part' }));
     }
     draw();
     logConsole(`${selectedInfoList.length} 個を選択`);
@@ -497,7 +494,7 @@ function executeSingleCommand(rawCmd) {
 
   if (cmdUpper === 'GO' || cmdUpper === 'GOTO') {
     const bar = parseInt(tokens[1], 10);
-    if (!Number.isFinite(bar) || bar < 1 || bar > 9999) { logConsole('Error: GO [小節番号(1〜9999)]'); return; }
+    if (!Number.isFinite(bar) || bar < 1 || bar > 9999) { logConsole('Error: GO には 1〜9999 の小節番号を指定してください。'); return; }
     let target = null;
     forEachBar(Infinity, (start, number) => { if (number === bar) { target = start; return false; } return number < bar; });
     if (target === null) target = (bar - 1) * BASE_TICKS;
@@ -505,6 +502,7 @@ function executeSingleCommand(rawCmd) {
     logConsole(`${bar} 小節目へ移動`);
     return;
   }
+
   if (cmdUpper === 'PLAY') { playFromCurrent(); return; }
   if (cmdUpper === 'PLAYSTART' || cmdUpper === 'RESTART') { playFromStart(); return; }
   if (cmdUpper === 'STOP') { if (isPlaying) stopPlay(); return; }
@@ -517,5 +515,5 @@ function executeSingleCommand(rawCmd) {
     return;
   }
 
-  logConsole(`Error: 知らないコマンドです: ${tokens[0]}（HELP で一覧）`);
+  logConsole(`Error: 知らないコマンドです: ${tokens[0]}。HELP で一覧を表示`);
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# コミットの作者・コミッターが GitHub の noreply アドレスかを確かめる（公開リポジトリに個人のアドレスを残さないため）
+# コミットの作者・コミッターが GitHub の noreply アドレスかを確かめる
 # 有効にするには、clone したあとに一度: git config core.hooksPath .githooks
 
 for ident in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
@@ -9,7 +9,7 @@ for ident in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
     *)
       echo "コミットを止めました: メールアドレスが GitHub の noreply アドレスではありません（$email）" >&2
       echo "次で設定してください: git config user.email <ID+ユーザー名>@users.noreply.github.com" >&2
-      echo "（アドレスは GitHub の Settings → Emails に出ています）" >&2
+      echo "（アドレスは GitHub の Settings → Emails に表示されています）" >&2
       exit 1
       ;;
   esac

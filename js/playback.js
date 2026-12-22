@@ -1,4 +1,4 @@
-// 再生・ノーツ音の予約
+// 再生とノーツ音の予約
 
 function canStartPlayback() {
   if (isAudioDecoding) {
@@ -6,7 +6,7 @@ function canStartPlayback() {
     return false;
   }
   if (!audioBuffer) {
-    alert("楽曲ファイルが設定されていません。\n右サイドバーの「楽曲を選択」から選んでください（ドロップでも読み込めます）。");
+    alert("楽曲ファイルが設定されていません。\n右サイドバーの「楽曲を選択」から選んでください。");
     return false;
   }
   if (errorListObjects.length > 0) {
@@ -16,7 +16,7 @@ function canStartPlayback() {
   return true;
 }
 
-// 最後まで再生して自動で止まったときの表示位置。そこから動かさずにもう一度再生したら、最初から再生する
+// 最後まで再生して止まった位置。動かさずにもう一度再生したら最初から
 let playbackEndedScrollY = null;
 
 function playFromCurrent() {
@@ -29,7 +29,7 @@ function playFromCurrent() {
   const effHeight = getEffectiveBarHeight();
   const currentJudgeTick = ((JUDGE_LINE_Y_OFFSET + scrollY) / effHeight) * BASE_TICKS;
   if (currentJudgeTick < 0) {
-    startPlayback(0, Math.min(-currentJudgeTick, BASE_TICKS * 2)); // 曲頭より手前にスクロールしていたら、その位置から前置きつきで再生（2小節より前なら2小節前から）
+    startPlayback(0, Math.min(-currentJudgeTick, BASE_TICKS * 2)); // 曲頭より前なら、そこから前置きつきで再生。最大 2 小節前
   } else {
     startPlayback(currentJudgeTick);
   }
@@ -39,7 +39,7 @@ function playFromStart() {
   if (!canStartPlayback()) return;
 
   jumpToTick(0);
-  startPlayback(0, BASE_TICKS); // 最初から再生するときは 1 小節手前から始める（曲頭より前は音を鳴らさず、先頭の BPM で画面だけ進む）
+  startPlayback(0, BASE_TICKS); // 1 小節前から。曲頭までは先頭の BPM で画面だけ進む
 }
 
 function startPlayback(startTick, leadInTicks = 0) {
@@ -48,12 +48,12 @@ function startPlayback(startTick, leadInTicks = 0) {
   playbackLeadInTicks = leadInTicks;
   const actx = getAudioContext();
   if (!actx) return;
-  getNoteSoundBuffers(actx); // ノーツ音は再生を始める前に作っておく（鳴らす時刻に作ると遅れるため）
+  getNoteSoundBuffers(actx); // 鳴らすときに作ると遅れるので先に作る
 
-  // 楽曲ファイル上の再生開始位置 (秒)
+  // 楽曲ファイル上の再生開始位置（秒）
   const seekTime = tickToTime(startTick) + audioOffset;
-  const startAt = actx.currentTime + PLAYBACK_START_DELAY + leadInSec; // 前置きの分だけ曲の開始を遅らせる
-  // 楽曲ファイルの 0 秒地点に相当する AudioContext 上の時刻
+  const startAt = actx.currentTime + PLAYBACK_START_DELAY + leadInSec; // 前置きの分だけ曲を遅らせる
+  // 楽曲ファイルの 0 秒にあたる AudioContext の時刻
   playbackStartCtxTime = startAt - seekTime;
   playbackStartTick = startTick;
 
@@ -63,7 +63,7 @@ function startPlayback(startTick, leadInTicks = 0) {
   if (seekTime >= 0) {
     musicSource.start(startAt, seekTime);
   } else {
-    // オフセットが負で開始位置が曲頭より前になる場合は、その分だけ遅らせて曲頭から鳴らす
+    // 開始位置が曲頭より前なら、その分遅らせて曲頭から鳴らす
     musicSource.start(startAt - seekTime, 0);
   }
 
@@ -102,7 +102,7 @@ function stopPlay() {
     musicSource.disconnect();
     musicSource = null;
   }
-  // 予約済みでまだ鳴っていない効果音も止める
+  // 予約済みでまだ鳴っていない音も止める
   scheduledHitNodes.forEach(osc => {
     try {
       osc.stop();
@@ -118,7 +118,7 @@ function buildHitEvents(fromTick) {
   const push = (tick, type) => {
     if (tick >= fromTick) events.push({ time: tickToTime(tick) + audioOffset, type });
   };
-  // 区間の途中から再生した場合は、再生開始位置から鳴らし始める
+  // 区間の途中から再生したら、再生位置から鳴らす
   const pushSustain = (startTick, endTick) => {
     if (endTick <= fromTick) return;
     const from = Math.max(startTick, fromTick);
@@ -134,7 +134,7 @@ function buildHitEvents(fromTick) {
       const isBranchEndConnect = (n.parentId && n.parentMidId && n.branchType === 'start');
 
       if (!isBranchStartConnect) push(n.startTick, 'slide_start');
-      if (n.intermediates) n.intermediates.forEach(m => { if (!m.noJudge) push(m.tick, 'slide_mid'); });//判定なしの中間は鳴らさない
+      if (n.intermediates) n.intermediates.forEach(m => { if (!m.noJudge) push(m.tick, 'slide_mid'); }); // 判定なしの中間は鳴らさない
       if (!isBranchEndConnect) push(n.endTick, 'slide_end');
       pushSustain(n.startTick, n.endTick);
     }
@@ -143,7 +143,7 @@ function buildHitEvents(fromTick) {
   return events.sort((a, b) => a.time - b.time);
 }
 
-// 描画フレームを待たず、少し先までの効果音を AudioContext 上の正確な時刻で予約する
+// 描画フレームを待たず、少し先までの音を AudioContext の時刻で予約する
 function scheduleHitSounds() {
   if (!isPlaying || !audioCtx) return;
 
@@ -153,8 +153,7 @@ function scheduleHitSounds() {
     const ev = hitEventQueue[hitEventIndex];
     const when = playbackStartCtxTime + ev.time;
     if (when > horizon) break;
-    // タブが裏に回るなどして予約が大きく遅れた分は鳴らさない
-    // (スライド中の持続音は、まだ区間が残っていれば残りの分だけ鳴らす)
+    // タブが裏に回るなどで大きく遅れた分は鳴らさない。継続音は残りの区間だけ鳴らす
     if (ev.type === 'slide_sustain') {
       if (when + ev.duration > now) playSlideSustain(when, ev.duration);
     } else if (when >= now - 0.05) {
@@ -167,13 +166,13 @@ function scheduleHitSounds() {
 function updatePlayback() {
   if (!isPlaying) return;
 
-  // 画面表示は実際にスピーカーから聞こえている位置に合わせる
+  // 表示はスピーカーから聞こえている位置に合わせる
   const latency = audioCtx.outputLatency || 0;
   const songTime = audioCtx.currentTime - latency - playbackStartCtxTime;
   const chartTime = songTime - audioOffset;
   const currentPlayTick = chartTime >= 0
     ? Math.max(playbackStartTick, timeToTick(chartTime))
-    : Math.max(-playbackLeadInTicks, chartTime * getBpmTimeline()[0].bpm * 8); // 前置き中は曲頭より前の位置
+    : Math.max(-playbackLeadInTicks, chartTime * getBpmTimeline()[0].bpm * 8); // 前置き中は曲頭より前
 
   const effHeight = getEffectiveBarHeight();
   scrollY = clampScrollY((currentPlayTick / BASE_TICKS) * effHeight - JUDGE_LINE_Y_OFFSET);

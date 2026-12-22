@@ -1,13 +1,13 @@
-// ノーツ音（ゲームの TapSound と同じ式で作る）
+// ノーツ音をコードで作って鳴らす
 
-// ===== ノーツ音 =====
-// ゲーム（KYURITHM の Assets/Scripts/GamePlay/TapSound.cs）と同じ式・同じ数値で作る。音を変えたらゲームも直す
-// 素材の wav を測った特徴に寄せた音を、最初に 1 回だけ作ってメモリに置き、あとはそれを鳴らす
-//   tap:   叩いた音（Tap.wav 風。金属っぽい響き＋「シャッ」という余韻）
-//   hold:  「カッ」＋揺れる「シャラン」（Flick.wav 風。騒がしくならないよう響きは弱く短め）
-//   slide_start / slide_mid / slide_end: 「チッ」＋響き（SlideStep.wav 風。3 つとも同じ音）
-//   スライドの区間中は playSlideSustain で風のような「ヒュー」という継続音を鳴らし続ける
-// 響きの成分: [高さHz, 大きさ, 減る速さ(秒。0 なら減らない), 鳴り始める秒, 下がり始めの高さHz(0 なら下がらない), 下がる速さ(秒)]
+// ===== 音のデータ =====
+// ゲームの TapSound.cs と同じ式・同じ数値。音を変えたらゲームも直す
+// 最初に 1 回だけ作ってメモリに置き、あとはそれを鳴らす
+//   tap: Tap.wav 風。金属っぽい響きと「シャッ」という余韻
+//   hold: Flick.wav 風。「カッ」と揺れる「シャラン」
+//   slide: SlideStep.wav 風。始点・中間・終点で共通
+// 響きの成分: [高さHz, 大きさ, 減る速さ秒, 鳴り始める秒, 下がり始めの高さHz, 下がる速さ秒]
+// 減る速さと下がり始めの高さは 0 なら変化しない
 const NOTE_VOICES = {
   tap: {
     length: 0.18, fade: 0.006,
@@ -44,19 +44,22 @@ const NOTE_VOICES = {
     noise: { level: 2.0, decay: 0.06, low: 1000, high: 8000 },
   },
 };
-// どの音もこの大きさで鳴らす（ゲームの TapSound の volume と同じ）。音のデータの方で、聞こえる大きさがそろうように作ってある
+
+// 以下の音量はゲームの TapSound と同じ値
+// 基本の音量。聞こえる大きさは音のデータ側でそろえてある
 const NOTE_SOUND_VOLUME = 0.6;
-// スライドの継続音だけ、ほかの音よりこの割合で小さく鳴らす（ゲームの TapSound.slideLoopVolumeRatio と同じ）
+// スライドの継続音の音量の割合。TapSound.slideLoopVolumeRatio
 const SLIDE_SUSTAIN_VOLUME_RATIO = 0.35;
-// HOLD の音だけ、ほかの音よりこの割合で小さく鳴らす（ゲームの TapSound.holdVolumeRatio と同じ）
+// HOLD の音量の割合。TapSound.holdVolumeRatio
 const HOLD_VOLUME_RATIO = 0.7;
-// 聞こえる大きさの目安（鳴り始めから 0.1 秒の平均(RMS)）。どの音もこの値にそろえる（ゲームの Loudness と同じ）
+// 鳴り始めから 0.1 秒の RMS を、どの音もこの値にそろえる。TapSound の Loudness
 const NOTE_SOUND_LOUDNESS = 0.145;
 const NOTE_SOUND_LOUDNESS_SECONDS = 0.1;
 
 let noteSoundBuffers = null;
 
-// 作った音を AudioBuffer にしてしまっておく（サンプリングレートが変わったときだけ作り直す）
+// ===== 音を作る =====
+// サンプリングレートが変わったときだけ作り直す
 function getNoteSoundBuffers(actx) {
   if (noteSoundBuffers && noteSoundBuffers.rate === actx.sampleRate) return noteSoundBuffers;
   const rate = actx.sampleRate;
@@ -87,7 +90,7 @@ function seededRandom(seed) {
   };
 }
 
-// 響きの成分とノイズを足して 1 つの音を作る。聞こえる大きさ（NOTE_SOUND_LOUDNESS）にそろえる
+// 響きの成分とノイズを足して 1 つの音を作る
 function synthesizeVoice(voice, rate) {
   const samples = Math.floor(rate * voice.length);
   const fadeSamples = Math.max(1, Math.floor(rate * voice.fade));
@@ -99,7 +102,7 @@ function synthesizeVoice(voice, rate) {
       let phase = frequency * t;
       if (sweepFrom > 0) phase += (sweepFrom - frequency) * sweepTime * (1 - Math.exp(-t / sweepTime));
       let envelope = decay > 0 ? Math.exp(-t / decay) : 1;
-      if (t < 0.001) envelope *= t / 0.001; // 途中から鳴り始める成分は 1ms で大きくする
+      if (t < 0.001) envelope *= t / 0.001; // 途中から鳴る成分は 1ms かけて立ち上げる
       data[i] += amplitude * envelope * Math.sin(2 * Math.PI * phase);
     }
   }
@@ -117,7 +120,7 @@ function synthesizeVoice(voice, rate) {
   return data;
 }
 
-// 先頭から count 個の平均(RMS)が NOTE_SOUND_LOUDNESS になるように、全体の大きさを変える
+// 先頭 count 個の RMS が NOTE_SOUND_LOUDNESS になるよう全体を拡大縮小する
 function matchLoudness(data, count) {
   count = Math.min(count, data.length);
   let sum = 0;
@@ -126,19 +129,20 @@ function matchLoudness(data, count) {
   for (let i = 0; i < data.length; i++) data[i] *= scale;
 }
 
-// スライドの継続音: 1.3kHz あたりの細い帯だけのノイズ（風のような「ヒュー」）＋同じ高さで 2Hz ずらした 2 つの響き（ゆっくり揺れる）
-// 砂嵐のようなザラザラ感が出ないよう、ノイズは細い帯だけ残す。1 秒分を作ってくり返す（響きは整数 Hz なので 1 秒で一周する）
+// スライドの継続音。細い帯のノイズと、2Hz ずらした 2 つの響きで風のような音にする
+// 響きは整数 Hz なので、1 秒分を作ればつなぎ目なくくり返せる
 // ゲームの TapSound.SynthesizeSlideLoop と同じ式・同じ数値
-const SLIDE_LOOP_CENTER = 1300;   // ノイズの帯の真ん中の高さ(Hz)。響きも同じ高さ
-const SLIDE_LOOP_Q = 5;           // ノイズの帯の細さ（大きいほど細い）
-const SLIDE_LOOP_TONE_LEVEL = 0.45; // 響きの大きさ（ノイズを 1 としたときの割合）
+const SLIDE_LOOP_CENTER = 1300; // ノイズの帯と響きの高さ Hz
+const SLIDE_LOOP_Q = 5; // 大きいほど帯が細い
+const SLIDE_LOOP_TONE_LEVEL = 0.45; // ノイズに対する響きの大きさ
+
 function synthesizeSlideLoop(rate) {
   const data = new Float32Array(rate);
   const random = seededRandom(5678);
   for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
-  // 2 周回して 2 周目を使うと、くり返してもつなぎ目で音が途切れない
+  // 2 周通して 2 周目を使うと、つなぎ目で途切れない
   narrowBand(data, rate, SLIDE_LOOP_CENTER, SLIDE_LOOP_Q, 2);
-  matchLoudness(data, data.length); // いったんノイズの大きさをそろえてから響きを足す
+  matchLoudness(data, data.length); // ノイズの大きさをそろえてから響きを足す
 
   const toneScale = NOTE_SOUND_LOUDNESS * SLIDE_LOOP_TONE_LEVEL / Math.sqrt((1 + 0.8 * 0.8) / 2);
   for (let i = 0; i < data.length; i++) {
@@ -151,7 +155,7 @@ function synthesizeSlideLoop(rate) {
   return data;
 }
 
-// center Hz のまわりの細い帯だけを残す（帯を通すフィルターを 2 段）。passes 回くり返し通して最後の結果を残す
+// center Hz のまわりの細い帯だけを残す。passes 回通して最後の結果を使う
 function narrowBand(data, rate, center, q, passes) {
   const filters = [createBandPassBiquad(rate, center, q), createBandPassBiquad(rate, center, q)];
   const input = data.slice();
@@ -164,7 +168,7 @@ function narrowBand(data, rate, center, q, passes) {
   }
 }
 
-// center Hz のまわりだけを通すフィルター 1 段（真ん中の大きさは変えない）。q が大きいほど通す帯が細い
+// center Hz のまわりだけを通すフィルター 1 段。q が大きいほど帯が細い
 function createBandPassBiquad(rate, center, q) {
   const w = 2 * Math.PI * center / rate;
   const alpha = Math.sin(w) / (2 * q);
@@ -179,7 +183,7 @@ function createBandPassBiquad(rate, center, q) {
   };
 }
 
-// low〜high Hz の音だけを残す（低い方と高い方をそれぞれ 2 回ずつ削る）。passes 回くり返し通して最後の結果を残す
+// low〜high Hz だけを残す。passes 回通して最後の結果を使う
 function bandPass(data, rate, low, high, passes) {
   const filters = [createBiquad(rate, low, false), createBiquad(rate, low, false), createBiquad(rate, high, true), createBiquad(rate, high, true)];
   const input = data.slice();
@@ -192,7 +196,7 @@ function bandPass(data, rate, low, high, passes) {
   }
 }
 
-// 高い音（lowPass）か低い音を削るフィルター 1 段
+// lowPass なら高い音、そうでなければ低い音を削るフィルター 1 段
 function createBiquad(rate, cutoff, lowPass) {
   const w = 2 * Math.PI * cutoff / rate;
   const alpha = Math.sin(w) / (2 * 0.7071);
@@ -210,12 +214,13 @@ function createBiquad(rate, cutoff, lowPass) {
   };
 }
 
+// ===== 鳴らす =====
 function getHitSoundVolume() {
   const volEl = document.getElementById('hitsoundVolume');
   return volEl ? parseFloat(volEl.value) / 100 : 1.0;
 }
 
-// when: AudioContext 上の発音時刻。省略時は即時。
+// when は AudioContext の発音時刻。省略するとすぐ鳴らす
 function playHitSound(type, when) {
   const baseVol = getHitSoundVolume();
   if (baseVol <= 0) return;
@@ -238,7 +243,7 @@ function playHitSound(type, when) {
   src.start(now);
 }
 
-// スライドの区間中に鳴らし続ける継続音（1 秒分の音をくり返す。始めと終わりは 0.02 秒で大きさを変える）
+// スライドの区間中に鳴らし続ける継続音。始めと終わりは 0.02 秒でフェードする
 function playSlideSustain(when, duration) {
   const baseVol = getHitSoundVolume();
   if (baseVol <= 0) return;
@@ -248,7 +253,7 @@ function playSlideSustain(when, duration) {
 
   const end = when + duration;
   const now = Math.max(actx.currentTime, when);
-  // フェードイン・アウトの 0.02 秒ずつが収まらないほど短い区間は鳴らさない
+  // フェードが収まらないほど短い区間は鳴らさない
   if (end - now < 0.04) return;
 
   const vol = baseVol * NOTE_SOUND_VOLUME * SLIDE_SUSTAIN_VOLUME_RATIO;
@@ -268,7 +273,7 @@ function playSlideSustain(when, duration) {
   src.stop(end);
 }
 
-// 再生停止時にまとめて止められるよう、鳴らした音源は scheduledHitNodes に登録する
+// 再生を止めたときにまとめて止められるよう登録する
 function trackHitNode(src, nodes) {
   scheduledHitNodes.add(src);
   src.onended = () => {

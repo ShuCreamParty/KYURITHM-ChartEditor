@@ -1,5 +1,5 @@
-// ウィンドウのどこにでも、楽曲と譜面のファイルをドロップして読み込む
-// 読み込みは今のボタンと同じ関数（loadJsonData / loadAudio）を使う。パレットのドラッグ（ファイルではない）には反応しない
+// ウィンドウへの楽曲・譜面ファイルのドロップ
+// 読み込みはボタンと同じ loadJsonData / loadAudio を使う。パレットのドラッグには反応しない
 
 const DROP_AUDIO_EXTS = ['mp3', 'wav', 'ogg', 'm4a', 'flac'];
 const DROP_CHART_EXTS = ['json'];
@@ -19,7 +19,7 @@ function fileExt(name) {
   return m ? m[1].toLowerCase() : '';
 }
 
-// 既存の読み込み関数は e.target.files[0] を読み、最後に e.target.value を空にするので、その形で渡す
+// 読み込み関数は e.target.files[0] を読んで e.target.value を空にするので、その形で渡す
 function fakeFileEvent(file) {
   return { target: { files: [file], value: '' } };
 }
@@ -58,7 +58,7 @@ window.addEventListener('drop', async (e) => {
   if (!chart && !audio) return;
 
   if (isPlaying) stopPlay();
-  // 譜面を先に読む（譜面が覚えている楽曲名と、あとから読む楽曲を比べられるように）
+  // 譜面が覚えている楽曲名と比べられるよう、譜面を先に読む
   if (chart) await loadJsonData(fakeFileEvent(chart));
   if (audio) await loadAudio(fakeFileEvent(audio));
 });

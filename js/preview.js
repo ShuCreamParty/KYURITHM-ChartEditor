@@ -1,29 +1,28 @@
-// プレビュー: 編集中の譜面を、ゲーム（Unity の WebGL 版）でそのまま動かして確かめる
+// プレビュー: 編集中の譜面を、ゲームの WebGL 版でそのまま動かす
 //
-// ゲームの書き出しは、公開するときに preview/ に入る（.github/workflows/pages.yml が Release の preview.zip を展開する）。
-// preview/manifest.json にゲームの情報を書いておく（Unity の「プレビューを書き出す」が作る）:
+// ゲームは公開時に preview/ に入る。.github/workflows/pages.yml が Release の preview.zip を展開する。
+// preview/manifest.json は Unity の「プレビューを書き出す」が作る:
 //   { "version": ゲームの版, "chartFormat": 譜面形式の版, "totalBytes": 合計の大きさ,
 //     "loaderUrl", "dataUrl", "frameworkUrl", "codeUrl": preview/ から見た Unity のファイルの場所 }
 //
-// エディタとゲームのやりとり（ゲーム側の PreviewBridge と合わせる）
+// ゲームとのやりとり。変えたらゲーム側の PreviewBridge も直す
 //   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ ('PreviewBridge', 'StopPreview', '')
-//     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, audioName: 楽曲のファイル名（拡張子で音源の種類を決める）,
-//              startTick, leadInTicks, settings: プレビューの設定 }
-//     settings の形は settings.js の getPreviewGameSettings（mode / hiSpeed / songOffsetMs / judgeOffsetMs / display / input）
+//     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, audioName: 楽曲のファイル名で、拡張子から音源の種類を決める,
+//              startTick, leadInTicks, settings: settings.js の getPreviewGameSettings }
 //   ゲーム → エディタ: window.kyurithmPreview.onEvent(type, json)
-//     ready（指示を受け付けられるようになった）／ position（{ tick }: いまの位置）／ ended（曲が終わった）
+//     ready: 指示を受け付けられる ／ position: { tick } いまの位置 ／ ended: 曲が終わった
 
 const PREVIEW_BASE = 'preview/';
-const PREVIEW_CHART_FORMAT = 1; // 譜面形式の版。譜面の形をゲームと一緒に変えたら上げる（ゲームの manifest の chartFormat と比べる）
-const PREVIEW_LOADED_KEY = 'kyurithm_preview_loaded_version'; // 読み込みを済ませたゲームの版（初回と更新後だけ案内を出す）
+const PREVIEW_CHART_FORMAT = 1; // 譜面形式の版。譜面の形をゲームと一緒に変えたら上げる。manifest の chartFormat と比べる
+const PREVIEW_LOADED_KEY = 'kyurithm_preview_loaded_version'; // 読み込み済みのゲームの版。初回と更新後だけ案内を出す
 const PREVIEW_LEAD_IN_TICKS = BASE_TICKS * 2; // 開始位置の2小節手前から始める
 
 let previewManifest = null;     // 読めた manifest。なければ null
-let previewManifestError = '';  // manifest が読めなかった理由（画面に出す）
+let previewManifestError = '';  // manifest が読めなかった理由。画面に出す
 let unityInstance = null;       // 読み込んだゲーム。閉じても残し、次からはすぐ開く
 let unityLoading = null;        // 読み込み中の Promise
 let unityReady = false;         // ゲームの PreviewBridge が指示を受け付けられるか
-let pendingPreviewRequest = null; // ready の前に開始したときの指示（ready で送る）
+let pendingPreviewRequest = null; // ready の前に開始したときの指示。ready で送る
 let lastPreviewRequest = null;  // 「もう一度」用
 let previewAudioUrl = null;
 let previewLastTick = null;     // ゲームから届いたいまの位置。閉じたらエディタをここへ動かす
@@ -48,12 +47,12 @@ async function fetchPreviewManifest() {
     previewManifest = null;
     previewManifestError = err.message === 'not-found'
       ? 'プレビュー用のゲームがまだ公開されていません。'
-      : `プレビュー用のゲームの情報を読めませんでした（${err.message}）。`;
+      : `プレビュー用のゲームの情報を読めませんでした: ${err.message}`;
   }
   return previewManifest;
 }
 
-// このブラウザで、この版のゲームをまだ読み込んだことがないか（初回と、ゲームを更新した後）
+// この版のゲームをこのブラウザでまだ読み込んでいないか。初回とゲームの更新後
 function isFirstPreviewLoad() {
   if (unityInstance || !previewManifest) return false;
   return localStorage.getItem(PREVIEW_LOADED_KEY) !== String(previewManifest.version);
@@ -64,7 +63,7 @@ async function openPreview() {
   if (isPlaying) stopPlay();
   if (!canStartPlayback()) return;
   if (!audioSourceBlob) {
-    alert("楽曲ファイルを読み直してください。\n（プレビューには楽曲ファイルそのものが必要です）");
+    alert("プレビューには楽曲ファイルが必要です。楽曲ファイルを読み直してください。");
     return;
   }
   if (!unityInstance) await fetchPreviewManifest();
@@ -85,8 +84,8 @@ function showPreviewStart(firstLoad) {
     messages.push(`<div class="notice-error">${previewManifestError}<br>GitHub の Releases に preview.zip を上げると使えるようになります。</div>`);
   } else {
     if (firstLoad) {
-      const mb = previewManifest.totalBytes ? `（約 ${Math.ceil(previewManifest.totalBytes / 1048576)} MB）` : '';
-      messages.push(`<div class="notice-info">初回（とゲームの更新後）は、ゲームの読み込みに時間がかかります${mb}。2回目からはすぐ開きます。</div>`);
+      const mb = previewManifest.totalBytes ? `約 ${Math.ceil(previewManifest.totalBytes / 1048576)} MB の` : '';
+      messages.push(`<div class="notice-info">初回は${mb}ゲームの読み込みに時間がかかります。</div>`);
     }
     if (previewManifest && previewManifest.chartFormat !== PREVIEW_CHART_FORMAT) {
       messages.push(`<div class="notice-warn">ゲームの譜面形式（${previewManifest.chartFormat}）がエディタ（${PREVIEW_CHART_FORMAT}）と違います。正しく表示されないことがあります。</div>`);
@@ -110,7 +109,7 @@ function confirmPreviewStart() {
   startPreview();
 }
 
-// いまの判定線の位置（tick）。曲頭より手前なら 0
+// いまの判定線の tick。曲頭より手前なら 0
 function getCurrentJudgeTick() {
   return Math.max(0, ((JUDGE_LINE_Y_OFFSET + scrollY) / getEffectiveBarHeight()) * BASE_TICKS);
 }
@@ -212,7 +211,7 @@ function loadScript(src) {
   });
 }
 
-// ゲームから呼ばれる（ゲーム側の .jslib から window.kyurithmPreview.onEvent(type, json)）
+// ゲーム側の .jslib から呼ばれる
 window.kyurithmPreview = {
   onEvent(type, json) {
     let data = {};
@@ -227,7 +226,7 @@ window.kyurithmPreview = {
     } else if (type === 'position') {
       previewLastTick = data.tick;
     } else if (type === 'ended') {
-      setPreviewStatus('曲が終わりました（Shift+R でもう一度、Esc で戻る）');
+      setPreviewStatus('曲が終わりました。Shift+R でもう一度、Esc で戻る');
     }
   }
 };
@@ -261,8 +260,7 @@ function hidePreviewMessage() {
   document.getElementById('previewMessage').style.display = 'none';
 }
 
-// プレビュー中と開始前の画面のキー操作。エディタのキー操作（mouse.js）はこの間は動かない。
-// ゲーム（Unity）にもキーが届くよう、ここでは伝わるのを止めない
+// プレビュー中と開始前の画面のキー操作。ゲームにもキーを届けるため、伝わるのは止めない
 window.addEventListener('keydown', (e) => {
   if (isPreviewStartOpen()) {
     if (e.key === 'Escape') closePreviewStart();
@@ -271,6 +269,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (!previewOpen) return;
   if (e.key === 'Escape') closePreview();
-  // Shift+R でやり直し（16 分割では R がレーンのキーなので、単押しでは反応しない）
+  // 16 分割では R がレーンのキーなので、Shift+R だけでやり直す
   else if (isPreviewRetryKey(e) && !e.repeat) restartPreview();
 });

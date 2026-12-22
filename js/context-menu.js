@@ -1,5 +1,7 @@
 // 当たり判定・右クリックメニュー・貼り付け・削除
 
+// ===== 当たり判定 =====
+// マウス位置をレーンと分割数でスナップした tick に直す
 function getGridPos(e) {
   const rect = canvas.getBoundingClientRect();
   const mouseX = e.clientX - rect.left;
@@ -18,6 +20,7 @@ function getGridPos(e) {
   return { lane, tick, mouseX, mouseY, laneWidth };
 }
 
+// マウスの下にあるノーツと、つかんだ所を返す。handle は left / right / move
 function hitTest(mouseX, mouseY) {
   const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
   const laneWidth = laneAreaWidth / TOTAL_LANES;
@@ -78,7 +81,7 @@ function hitTest(mouseX, mouseY) {
     }
   }
 
-  // BPM線はレーン全幅にあるため、近くのノーツを優先し、判定幅も狭くする
+  // BPM 線はレーン全幅にあるので、ノーツを優先して判定幅も狭くする
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
     if (!isLineNote(n)) continue;
@@ -88,6 +91,7 @@ function hitTest(mouseX, mouseY) {
     }
   }
 
+  // 全体選択中のスライドは、分岐を含めた枠の中ならつかめる
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
     const isSelAll = selectedInfoList.some(s => s.note === n && s.mode === 'all');
@@ -135,6 +139,7 @@ function hitTest(mouseX, mouseY) {
   return null;
 }
 
+// ダブルクリックでスライドを分岐ごと全体選択
 canvas.addEventListener('dblclick', (e) => {
   if (isPlaying) return;
   const { mouseX, mouseY } = getGridPos(e);
@@ -147,6 +152,7 @@ canvas.addEventListener('dblclick', (e) => {
   }
 });
 
+// ===== 右クリックメニュー =====
 function changeBpmNoteValue(noteId) {
   document.getElementById('custom-context-menu').style.display = 'none';
   const targetNote = notes.find(n => n.id === noteId);
@@ -166,7 +172,7 @@ function changeBpmNoteValue(noteId) {
   }
 }
 
-// 新しく置く拍子変更線。初期値はその位置で使われている拍子（右クリックで変える）
+// 新しく置く拍子変更線。初期値はその位置の拍子
 function createSignatureNote(tick) {
   const current = getSignatureAtTick(tick);
   return { id: Date.now() + Math.random(), type: 'signature', tick, numerator: current.numerator, denominator: current.denominator };
@@ -176,12 +182,12 @@ function changeSignatureNoteValue(noteId) {
   document.getElementById('custom-context-menu').style.display = 'none';
   const targetNote = notes.find(n => n.id === noteId);
   if (!targetNote) return;
-  const inputVal = prompt(`新しい拍子を「分子/分母」で入力してください（例: 3/4、7/8）
+  const inputVal = prompt(`新しい拍子を「分子/分母」で入力してください。例: 3/4、7/8
 分子は 1〜${MAX_SIGNATURE_NUMERATOR}、分母は ${SIGNATURE_DENOMINATORS.join('・')}`, `${targetNote.numerator}/${targetNote.denominator}`);
   if (inputVal === null) return;
   const signature = parseSignature(inputVal);
   if (!signature) {
-    logConsole(`Error: 拍子 "${inputVal}" は使えません（例: 3/4）`);
+    logConsole(`Error: 拍子 "${inputVal}" は使えません。例: 3/4`);
     return;
   }
   saveState();
@@ -343,7 +349,8 @@ document.addEventListener('click', () => {
   document.getElementById('custom-context-menu').style.display = 'none';
 });
 
-    function getNextSectionsFromPart(note, part, midId) {
+// 曲がり方を変えられる区間。中間からは、そこから出る終点分岐の区間も含めて左から番号を付ける
+function getNextSectionsFromPart(note, part, midId) {
   let sections = [];
 
   if (part === 'start') {
@@ -452,6 +459,8 @@ function addBranchByMenu(midId, branchType) {
   }
 }
 
+// ===== 貼り付け・削除・メニューの操作 =====
+// 判定線の位置に貼り付ける。id は振り直し、一緒に貼った分岐だけ親子をつなぎ直す
 function pasteNotes() {
   if (clipboardNotes.length === 0) return;
   saveState();
@@ -525,6 +534,7 @@ function pasteNotes() {
   draw();
 }
 
+// 中間だけを選んでいればその中間と、そこから出る分岐を消す。それ以外は分岐ごと消す
 function deleteSelectedNotes() {
   saveState();
   selectedInfoList.forEach(s => {
@@ -655,7 +665,7 @@ function ctxMenuAction(type) {
   } else if (type === 'convert_tap') {
     selectedInfoList.forEach(s => { if (s.note.type === 'hold') s.note.type = 'tap'; });
   } else if (type === 'toggle_mid_judge') {
-    // 選んでいる中間ノーツの判定あり・なしを入れ替える（判定なし = 判定・音・ノーツ数なし、ゲームでは表示しない）
+    // 判定なしの中間は、判定・音・ノーツ数がなく、ゲームでは表示しない
     selectedInfoList.forEach(s => {
       if (s.mode !== 'part' || s.part !== 'mid' || !s.note.intermediates) return;
       const mid = s.note.intermediates.find(m => m.id === s.midId);

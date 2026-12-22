@@ -25,8 +25,8 @@ function syncAudioVolume(value) {
   if (musicGain) musicGain.gain.value = volume / 100;
 }
 
-// 取り消し（Undo）の記録。ノーツと、譜面の値である基本 BPM・オフセットをまとめて 1 件にする。
-// 分割数・拡大率・譜面速度は表示の設定なので記録しない（ノーツを戻したときに表示まで戻ると困るため）
+// 取り消しの記録。ノーツ・基本 BPM・オフセットをまとめて 1 件にする
+// 分割数・拡大率・譜面速度は表示の設定なので記録しない
 function chartSnapshot(overrides = {}) {
   return JSON.stringify({
     notes,
@@ -50,7 +50,7 @@ function pushUndoSnapshot(raw) {
   redoStack = [];
 }
 
-// コマンドを | でつないで実行している間は 1 件にまとめるため、個々の記録を止める（console.js）
+// | でつないだコマンドを 1 件にまとめるため、実行中は個々の記録を止める。console.js が使う
 let undoBatchDepth = 0;
 
 function saveState() {
@@ -60,7 +60,7 @@ function saveState() {
   queueMicrotask(triggerAutoSave);
 }
 
-// サイドバーの BPM・オフセットを手で変えたとき。変える前の値（フォーカスしたときに覚えておく）で記録する
+// サイドバーの BPM・オフセットを手で変えたとき。フォーカス時に覚えた変更前の値で記録する
 function rememberChartValue(input) {
   input.dataset.before = input.value;
 }
@@ -226,6 +226,7 @@ function redo() {
 }
 
 let redStripePattern = null;
+
 function initRedPattern() {
   const p = document.createElement('canvas');
   p.width = 16; p.height = 16;

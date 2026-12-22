@@ -1,14 +1,13 @@
-// ショートカットの一覧・エディタのキー操作を止めるかの判定・一覧のヘルプ
-// ヘルプの表・ボタンのツールチップ・パレットのキー表示はすべて SHORTCUTS から作る（ここだけ直せばそろう）。
-// キーの処理そのものは、ここ（ツール・コマンド欄・ヘルプ・Esc）と mouse.js（再生・編集の Ctrl 系・削除）
+// ショートカットの一覧・エディタのキー操作を止める判定・ヘルプ
+// ヘルプ・ボタンのツールチップ・パレットのキー表示は SHORTCUTS から作る。再生や編集のキー処理は mouse.js
 
-// group: ヘルプでの見出し。id: ボタンの data-shortcut と結び付ける名前
+// group: ヘルプの見出し。id: ボタンの data-shortcut と結ぶ名前
 const SHORTCUTS = [
-  { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止（最後まで再生した後は最初から）' },
-  { id: 'restart', group: '再生', keys: ['Shift+Space'], desc: '最初から再生（1 小節前から）' },
-  { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる（プレビュー中）' },
-  { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'プレビューをもう一度（プレビュー中）' },
-  { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール（パレットの上から順）' },
+  { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止' },
+  { id: 'restart', group: '再生', keys: ['Shift+Space'], desc: '最初から再生' },
+  { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる' },
+  { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'もう一度最初から' },
+  { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール' },
   { id: 'escape', group: '編集', keys: ['Esc'], desc: 'ツールと選択を解除' },
   { id: 'undo', group: '編集', keys: ['Ctrl+Z'], desc: '元に戻す' },
   { id: 'redo', group: '編集', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], desc: 'やり直し' },
@@ -22,11 +21,11 @@ const SHORTCUTS = [
   { id: 'zoomWheel', group: '表示', keys: ['Ctrl+ホイール'], desc: '拡大 / 縮小' },
   { id: 'save', group: 'ファイル', keys: ['Ctrl+S'], desc: '一時保存' },
   { id: 'export', group: 'ファイル', keys: ['Ctrl+Shift+S'], desc: '出力' },
-  { id: 'command', group: 'そのほか', keys: ['/', 'Ctrl+K'], desc: 'コマンド入力へ（Esc で戻る）' },
+  { id: 'command', group: 'そのほか', keys: ['/', 'Ctrl+K'], desc: 'コマンド入力へ' },
   { id: 'help', group: 'そのほか', keys: ['?'], desc: 'この一覧' },
 ];
 
-// 数字キーで選ぶツール（パレットの並び順と同じ）
+// 数字キーで選ぶツール。パレットの並び順と同じ
 const TOOL_KEYS = ['tap', 'hold', 'slide', 'mid', 'mid_nojudge', 'bpm', 'signature'];
 
 function shortcutKeys(id) {
@@ -39,7 +38,7 @@ function isOverlayOpen(id) {
   return !!el && el.style.display === 'flex';
 }
 
-// エディタのキー操作（単キー・Ctrl 系とも）を止めるべきか。入力欄・モーダル・プレビュー・キー登録の最中は止める
+// 入力欄・モーダル・プレビュー・キー登録の最中はエディタのキー操作を止める
 function isEditorKeyBlocked() {
   const tag = document.activeElement ? document.activeElement.tagName : '';
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return true;
@@ -47,7 +46,7 @@ function isEditorKeyBlocked() {
   return ['modal-settings-overlay', 'modal-export-overlay', 'modal-help-overlay'].some(isOverlayOpen);
 }
 
-// ===== ヘルプ（ショートカットとコマンドの一覧） =====
+// ===== ヘルプ =====
 function kbdHtml(keys) {
   return keys.map(k => `<kbd>${k}</kbd>`).join(' ');
 }
@@ -74,12 +73,11 @@ function closeHelpModal() {
 }
 
 // ===== ボタンのツールチップとパレットのキー表示 =====
-// data-shortcut="save" data-label="一時保存" → data-tooltip="一時保存（Ctrl+S）"
 function applyShortcutHints() {
   document.querySelectorAll('[data-shortcut]').forEach(el => {
     const keys = shortcutKeys(el.dataset.shortcut);
     const label = el.dataset.label || el.title || '';
-    el.dataset.tooltip = keys.length ? `${label}（${keys.join(' / ')}）` : label; // tooltip.js が出す
+    el.dataset.tooltip = keys.length ? `${label}（${keys.join(' / ')}）` : label;
     el.removeAttribute('title');
   });
   TOOL_KEYS.forEach((type, i) => {
@@ -90,7 +88,7 @@ function applyShortcutHints() {
 }
 
 function clearToolAndSelection() {
-  if (currentTool !== null) selectTool(currentTool); // 同じツールをもう一度選ぶと解除になる
+  if (currentTool !== null) selectTool(currentTool); // 同じツールを選び直すと解除になる
   if (selectedInfoList.length > 0) {
     selectedInfoList = [];
     draw();
@@ -99,15 +97,14 @@ function clearToolAndSelection() {
 
 // ===== キー =====
 window.addEventListener('keydown', (e) => {
-  if (isKeyCapturing()) return; // キー登録中は settings.js だけが受け取る
+  if (isKeyCapturing()) return; // キー登録中は settings.js が受け取る
 
-  // ヘルプが開いているときは ? / Esc で閉じるだけ
   if (isOverlayOpen('modal-help-overlay')) {
     if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelpModal(); }
     return;
   }
 
-  // コマンド入力へ（Ctrl+K はほかの入力欄にいても使える。/ は入力中は文字として打つ）
+  // Ctrl+K はほかの入力欄にいても使える
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyK') {
     if (isPreviewOpen() || isPreviewStartOpen()) return;
     e.preventDefault();

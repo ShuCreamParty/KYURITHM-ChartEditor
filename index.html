@@ -12,6 +12,7 @@
   <div id="toast-container"></div>
   <div id="drop-overlay"><div class="drop-box">楽曲 / 譜面をドロップ</div></div>
 
+  <!-- 左サイドバー：パレット・分割数・コマンド欄 -->
   <div id="sidebar-left">
     <div class="palette-grid">
       <div class="palette-btn btn-tap" draggable="true" ondragstart="onPaletteDragStart(event, 'tap')"
@@ -62,6 +63,7 @@
     </div>
   </div>
 
+  <!-- 譜面・ミニマップ・ズーム -->
   <div id="editor-container">
     <canvas id="chartCanvas"></canvas>
     <div id="editor-ui-column">
@@ -80,6 +82,7 @@
     </div>
   </div>
 
+  <!-- 右サイドバー -->
   <div id="sidebar-right">
     <section class="side-section">
       <div class="side-label">楽曲</div>
@@ -161,8 +164,11 @@
       <button type="button" class="btn-footer" onclick="openHelpModal()">? ヘルプ</button>
     </div>
   </div>
+
+  <!-- 右クリックメニュー -->
   <div id="custom-context-menu"></div>
 
+  <!-- 設定 -->
   <div id="modal-settings-overlay">
     <div id="modal-settings">
       <div class="modal-header">
@@ -229,6 +235,8 @@
       </div>
     </div>
   </div>
+
+  <!-- プレビュー開始前の設定 -->
   <div id="modal-preview-start-overlay">
     <div id="modal-preview-start">
       <div class="modal-header">
@@ -247,6 +255,7 @@
     </div>
   </div>
 
+  <!-- プレビュー -->
   <div id="preview-overlay">
     <div class="preview-bar">
       <span class="preview-title">プレビュー</span>
@@ -266,6 +275,7 @@
     </div>
   </div>
 
+  <!-- ヘルプ -->
   <div id="modal-help-overlay" onclick="if (event.target === this) closeHelpModal()">
     <div id="modal-help">
       <div class="modal-header">
@@ -274,11 +284,15 @@
       </div>
       <div class="help-body">
         <section id="helpShortcuts" class="help-col"></section>
-        <section class="help-col"><h4>コマンド <span class="help-note" title="| でつなぐと続けて実行。例: SELECT TAP | SHIFT 2">|</span></h4><div id="helpCommands"></div></section>
+        <section class="help-col">
+          <h4>コマンド <span class="help-note" title="| でつなぐと続けて実行。例: SELECT TAP | SHIFT 2">|</span></h4>
+          <div id="helpCommands"></div>
+        </section>
       </div>
     </div>
   </div>
 
+  <!-- 出力 -->
   <div id="modal-export-overlay">
     <div id="modal-export">
       <div class="modal-header">
@@ -303,16 +317,16 @@
           <select id="exportDifficultySelect"></select>
         </div>
         <div class="control-item">
-          <label>難易度レベル (1~10)</label>
+          <label>難易度レベル</label>
           <select id="exportLevelSelect"></select>
         </div>
         <div class="control-item">
-          <label>譜面作成者 (ゲーム内に表示)</label>
+          <label>譜面作成者</label>
           <input type="text" id="exportDesignerInput">
         </div>
       </fieldset>
       <fieldset class="settings-group">
-        <legend>自動取得 (編集不可)</legend>
+        <legend>自動取得</legend>
         <dl class="export-info-list">
           <dt>楽曲ファイル名</dt>
           <dd id="exportAudioFileName"></dd>
@@ -329,6 +343,7 @@
     </div>
   </div>
 
+  <!-- 読み込み順を変えない。main.js は最後 -->
   <script src="js/core.js"></script>
   <script src="js/tooltip.js"></script>
   <script src="js/note-sound.js"></script>

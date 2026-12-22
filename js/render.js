@@ -1,5 +1,6 @@
 // 譜面とミニマップの描画
 
+// ===== 譜面 =====
 function draw() {
   syncBranchNodes();
   checkErrors();
@@ -11,6 +12,7 @@ function draw() {
   const totalBars = getTotalChartBars();
   const effHeight = getEffectiveBarHeight();
 
+  // レーン。左右の 8 レーンは斜面
   for (let i = 0; i < TOTAL_LANES; i++) {
     const isSide = (i < 8 || i >= 24);
     ctx.fillStyle = isSide ? '#1f1832' : '#0b0d16';
@@ -24,6 +26,7 @@ function draw() {
     ctx.stroke();
   }
 
+  // 斜面と底面の境目
   ctx.strokeStyle = '#4f46e5';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -33,7 +36,7 @@ function draw() {
   ctx.lineTo(LANE_OFFSET_X + 24 * laneWidth, canvas.height);
   ctx.stroke();
 
-  // 小節線と分割線。小節の長さは拍子で変わり、分割線はどの小節も頭から 1小節(4/4)÷分割数 の刻みで引く
+  // 小節線と分割線。分割線はどの小節も頭から 4/4 の 1 小節÷分割数 の刻みで引く
   const gridStep = BASE_TICKS / split;
   const topTick = ((canvas.height + 10 + scrollY) / effHeight) * BASE_TICKS;
   const bottomTick = ((scrollY - 10) / effHeight) * BASE_TICKS;
@@ -62,6 +65,7 @@ function draw() {
     }
   });
 
+  // 楽曲の終わりより後を暗くする
   if (audioBuffer) {
     const audioEndTick = timeToTick(Math.max(0, getAudioDuration() - audioOffset));
     const endY = canvas.height - ((audioEndTick / BASE_TICKS) * effHeight - scrollY);
@@ -105,6 +109,7 @@ function draw() {
     }
   }
 
+  // BPM 変更線
   notes.filter(n => n.type === 'bpm').forEach(note => {
     const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
     if (y < -10 || y > canvas.height + 10) return;
@@ -129,7 +134,7 @@ function draw() {
     }
   });
 
-  // 拍子変更線（文字は BPM線と重ならないよう右端に出す）
+  // 拍子変更線。文字は BPM 線と重ならないよう右端に出す
   notes.filter(n => n.type === 'signature').forEach(note => {
     const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
     if (y < -10 || y > canvas.height + 10) return;
@@ -156,9 +161,9 @@ function draw() {
     }
   });
 
-  // ノーツを描く。ゲーム（NoteManager.ApplyNoteStyle）と同じ見た目にする
-  //   角を太さの 0.35 倍の半径で丸め、内側に太さの 0.2 倍の縁を付ける。縁の色は上（奥側）が白、下（手前側）が黒
-  //   plain: 角を丸めず縁も付けないただの板（スライドの中間ノーツ）
+  // ノーツの見た目はゲームの NoteManager.ApplyNoteStyle と同じ。変えたらゲームも直す
+  // 角を丸め、内側に縁を付ける。縁は奥側が白、手前側が黒
+  // plain はスライドの中間ノーツ用で、丸めも縁もない
   function drawNoteBody(x, y, w, h, color, plain = false) {
     ctx.save();
     if (plain) {
@@ -196,7 +201,7 @@ function draw() {
 
       const isSel = selectedInfoList.some(s => s.note === note);
       const selItem = selectedInfoList.find(s => s.note === note);
-      // キャンバスの外へ運んでいる間は、元の位置のノーツを薄くする（見た目はカーソルについている）
+      // キャンバスの外へ運んでいる間は、元の位置のノーツを薄くする
       ctx.globalAlpha = dragGhost && isSel ? 0.25 : 1;
 
       if (type === 'tap') {
@@ -239,7 +244,7 @@ function draw() {
 
           if (i === 0) ctx.moveTo(x0L, y0);
 
-          // 制御点の y を中点にすると、レーン位置が時間の2次式になり getSlideStateAtTick と同じ形になる
+          // 制御点の y を中点にすると getSlideStateAtTick と同じ曲がり方になる
           const yMid = (y0 + y1) / 2;
           if (curveType === 'linear') {
             ctx.lineTo(x1L, y1);
@@ -289,7 +294,7 @@ function draw() {
           const h = isMid ? NOTE_STYLE.thickness * NOTE_STYLE.slideMidRatio : NOTE_STYLE.thickness;
 
           if (isNoJudgeMid) {
-            // 判定なしの中間はゲームでは表示しない。エディタでは編集できるよう、ふつうの中間と同じ細さの破線を描く
+            // 判定なしの中間はゲームでは出ない。編集できるよう破線で描く
             ctx.save();
             ctx.strokeStyle = NOTE_COLORS.slideMidNoJudge;
             ctx.lineWidth = 2;
@@ -325,6 +330,7 @@ function draw() {
     });
   }
 
+  // 判定ライン
   const judgeY = canvas.height - JUDGE_LINE_Y_OFFSET;
   ctx.strokeStyle = '#f43f5e';
   ctx.lineWidth = 3.5;
@@ -337,6 +343,7 @@ function draw() {
   ctx.font = 'bold 10px sans-serif';
   ctx.fillText('JUDGE', 8, judgeY - 6);
 
+  // 範囲選択の枠
   if (selectionBox.active) {
     const rx = Math.min(selectionBox.startX, selectionBox.currentX);
     const ry = Math.min(selectionBox.startY, selectionBox.currentY);
@@ -350,6 +357,7 @@ function draw() {
     ctx.strokeRect(rx, ry, rw, rh);
   }
 
+  // 上のレーン番号
   ctx.fillStyle = '#11131c';
   ctx.fillRect(0, 0, canvas.width, HEADER_HEIGHT);
   ctx.strokeStyle = '#2d3145';
@@ -370,6 +378,7 @@ function draw() {
   drawMinimap();
 }
 
+// ===== ミニマップ =====
 function drawMinimap() {
   mCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
   const mW = minimapCanvas.width;
@@ -410,7 +419,7 @@ function drawMinimap() {
   mCtx.strokeRect(1, Math.max(0, Math.min(mH - 16, camBoxY)), mW - 2, 16);
 }
 
-// ミニマップの縦幅は編集範囲(最低100小節)ではなく、楽曲の長さ・最後のノーツまでに合わせる
+// 縦幅は編集範囲ではなく、楽曲の長さか最後のノーツまでに合わせる
 function getMinimapTotalTicks() {
   let maxTick = 0;
   notes.forEach(n => {
@@ -446,6 +455,7 @@ window.addEventListener('mouseup', () => {
   isMinimapDragging = false;
 });
 
+// ===== 選択枠 =====
 function drawHandleUI(x, y, w, h) {
   ctx.strokeStyle = FRAME_COLOR;
   ctx.lineWidth = 1.5;

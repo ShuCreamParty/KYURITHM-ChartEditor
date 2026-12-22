@@ -1,5 +1,7 @@
 // マウスとキーボードでの編集
 
+// ===== マウス =====
+// クリックで選択・ドラッグ開始。ツールを選んでいれば置く。空いた所では範囲選択
 canvas.addEventListener('mousedown', (e) => {
   if (isPlaying || e.button !== 0) return;
 
@@ -116,7 +118,7 @@ canvas.addEventListener('mousedown', (e) => {
           targetSlide.sectionCurves.splice(insertSectionIdx, 0, currentCurve);
 
           const newMid = { id: Date.now() + Math.random(), lane, width, tick };
-          if (currentTool === 'mid_nojudge') newMid.noJudge = true;//判定・音・ノーツ数なしの中間
+          if (currentTool === 'mid_nojudge') newMid.noJudge = true; // 判定・音・ノーツ数なしの中間
           targetSlide.intermediates.push(newMid);
           targetSlide.intermediates.sort((a, b) => a.tick - b.tick);
           selectedInfoList = [{ note: targetSlide, mode: 'part', part: 'mid', midId: newMid.id }];
@@ -181,6 +183,7 @@ canvas.addEventListener('mousemove', (e) => {
 
   if (!dragTarget || isPlaying) return;
 
+  // 上下の端までドラッグしたらスクロールする
   if (mouseY < HEADER_HEIGHT + 20) {
     scrollY = clampScrollY(scrollY + 10);
   } else if (mouseY > canvas.height - 20) {
@@ -354,7 +357,7 @@ canvas.addEventListener('mousemove', (e) => {
 });
 
 window.addEventListener('mouseup', (e) => {
-  // ノーツを左サイドバーの上で離したら消す（ドラッグを始めたときの記録で、1回の Undo で戻る）
+  // 左サイドバーの上で離したら消す。ドラッグ開始時の記録で 1 回の取り消しで戻る
   if (dragTarget && !isPlaying && isOverTrash(e)) {
     trashDraggedNotes();
     dragTarget = null;
@@ -447,11 +450,12 @@ canvas.addEventListener('wheel', (e) => {
   }
 });
 
+// ===== キーボード =====
 window.addEventListener('keydown', (e) => {
-  // 入力欄・モーダル・プレビュー・キー登録の最中は何もしない（判定は shortcuts.js の isEditorKeyBlocked にまとめてある）
+  // 入力欄・モーダル・プレビューなどの最中は止める。判定は shortcuts.js の isEditorKeyBlocked
   if (isEditorKeyBlocked()) return;
 
-  if (e.code === 'Space' && e.shiftKey) { // Shift+Space: 最初から再生（再生中でも最初からやり直す）
+  if (e.code === 'Space' && e.shiftKey) { // Shift+Space: 再生中でも最初から再生し直す
     e.preventDefault();
     if (isPlaying) stopPlay();
     playFromStart();
@@ -508,10 +512,10 @@ window.addEventListener('keydown', (e) => {
       draw();
     } else if (e.code === 'KeyS') {
       e.preventDefault(); // ブラウザの「名前を付けて保存」を出さない
-      if (e.shiftKey) exportData(); // Ctrl+Shift+S で出力
+      if (e.shiftKey) exportData(); // Ctrl+Shift+S で書き出し
       else saveTempData();
     } else if (e.code === 'KeyO') {
-      e.preventDefault(); // 旧ショートカット（一覧には出さない。慣れている人のために残す）
+      e.preventDefault(); // 旧ショートカット。一覧には出さず、互換のために残す
       exportData();
     }
   } else if (e.key === 'Delete' || e.key === 'Backspace') {

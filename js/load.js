@@ -1,5 +1,6 @@
-// 画面の大きさ・ツール・楽曲と譜面の読み込み・ズーム・エラーチェック
+// 画面の大きさ、ツール、楽曲と譜面の読み込み、ズーム、エラーチェック
 
+// ===== 画面とツール =====
 function resizeCanvas() {
   const container = document.getElementById('editor-container');
   const uiCol = document.getElementById('editor-ui-column');
@@ -28,8 +29,8 @@ function selectTool(type) {
   }
 }
 
-// <audio> 要素のシークは MP3 等で位置が推定になり、曲の後半ほどずれるため、
-// 楽曲全体を AudioBuffer にデコードしてサンプル単位で正確に再生する。
+// ===== 読み込み =====
+// <audio> のシークは MP3 などで後半ほどずれるので、全体を AudioBuffer にデコードして使う
 async function loadAudio(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -94,7 +95,7 @@ function loadJsonData(e) {
               lane: s.to.lane,
               width: s.to.width,
               tick: s.to.tick,
-              ...(s.to.noJudge ? { noJudge: true } : {})//判定なしの中間
+              ...(s.to.noJudge ? { noJudge: true } : {}) // 判定なしの中間
             }));
             const curves = n.sections.map(s => s.curve || 'linear');
 
@@ -145,7 +146,7 @@ function loadJsonData(e) {
         updateAudioConfig();
         triggerAutoSave();
         selectedInfoList = [];
-        jumpToTick(0); // 読み込んだら一番最初に戻る
+        jumpToTick(0);
         logConsole("譜面を読み込みました");
         showNotification("譜面データを読み込みました");
       } else {
@@ -155,13 +156,14 @@ function loadJsonData(e) {
       alert("JSONの読み込みに失敗しました: " + err.message);
     }
   };
-  // 読み終わる（onload の処理が済む）まで待てるようにする（ドロップで譜面と楽曲を続けて読むときに使う）
+  // ドロップで譜面と楽曲を続けて読むとき、読み終わりを待てるようにする
   return new Promise(resolve => {
     reader.onloadend = () => resolve();
     reader.readAsText(file);
   });
 }
 
+// ===== スクロールとズーム =====
 function jumpToTick(targetTick) {
   const effHeight = getEffectiveBarHeight();
   scrollY = clampScrollY((targetTick / BASE_TICKS) * effHeight - JUDGE_LINE_Y_OFFSET);
@@ -191,6 +193,7 @@ function setZoomPercent(value) {
   document.getElementById('zoomLabel').value = Math.round(zoomY * 100);
 }
 
+// ===== ノーツの補助 =====
 function normalizeSelections() {
   selectedInfoList.forEach(s => {
     if (s.note.type === 'slide') {
@@ -199,6 +202,7 @@ function normalizeSelections() {
   });
 }
 
+// スライドのその tick でのレーン位置と幅
 function getSlideStateAtTick(slideNote, tick) {
   const nodes = [
     { lane: slideNote.startLane, width: slideNote.startWidth, tick: slideNote.startTick },
@@ -217,7 +221,7 @@ function getSlideStateAtTick(slideNote, tick) {
       let t = (tick - n0.tick) / (n1.tick - n0.tick);
       const curve = sectionCurves[i] || 'linear';
 
-      // ゲーム(LongNote.Ease)と同じ式。in: 始点側で大きく動く / out: 終点側で大きく動く
+      // ゲームの LongNote.Ease と同じ式。in は始点側、out は終点側で大きく動く
       if (curve === 'in_curve') {
         t = 1 - (1 - t) * (1 - t);
       } else if (curve === 'out_curve') {
@@ -232,6 +236,7 @@ function getSlideStateAtTick(slideNote, tick) {
   return { lane: slideNote.startLane, width: slideNote.startWidth };
 }
 
+// ===== エラーチェック =====
 function checkErrors() {
   overlapErrorRects = [];
   errorListObjects = [];
@@ -331,7 +336,7 @@ function checkErrors() {
   });
 
   errorCountEl.innerText = errorListObjects.length;
-  // 0 件のときは静かに「✓ 0」だけ、1 件以上のときだけ赤くして一覧を出す
+  // 1 件以上のときだけ赤くして一覧を出す
   const hasErrors = errorListObjects.length > 0;
   document.getElementById('error-panel').classList.toggle('has-errors', hasErrors);
   document.getElementById('error-mark').textContent = hasErrors ? '⚠' : '✓';

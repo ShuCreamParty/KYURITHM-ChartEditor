@@ -1,6 +1,7 @@
-// パレットからのドラッグ＆ドロップ
+// パレットからのドラッグ＆ドロップと、ノーツを左サイドバーへ捨てる操作
 
-// ドラッグ中に指先に出す、置かれるノーツの見た目（譜面上と同じ太さ・幅4レーン分。文字や板は付けない）
+// ===== パレットからのドラッグ =====
+// ドラッグ中にカーソルに付ける、置かれるノーツの見た目。譜面上と同じ太さで幅 4 レーン分
 const PALETTE_DRAG_STYLE = {
   tap: { color: NOTE_COLORS.tap, shape: 'note' },
   hold: { color: NOTE_COLORS.hold, shape: 'hold' },
@@ -10,9 +11,9 @@ const PALETTE_DRAG_STYLE = {
   bpm: { color: '#f97316', shape: 'line' },
   signature: { color: SIGNATURE_LINE_COLOR, shape: 'line' },
 };
-const PALETTE_DRAG_LANES = 4; // 置いたときの幅（drop の width と合わせる）
+const PALETTE_DRAG_LANES = 4; // drop で置く width と合わせる
 
-// 譜面の1レーンの幅（px。画面に表示されている大きさ）
+// 画面に表示されている 1 レーンの幅(px)
 function getDisplayedLaneWidth() {
   const rect = canvas.getBoundingClientRect();
   return (rect.width - LANE_OFFSET_X * 2) / TOTAL_LANES;
@@ -57,7 +58,7 @@ function onPaletteDragStart(e, type) {
   document.body.appendChild(dragImgCanvas);
   dragImgCanvas.style.position = 'absolute';
   dragImgCanvas.style.top = '-1000px';
-  // カーソルは左端のレーンの真ん中（置くとカーソルのあるレーンが左端になる）
+  // カーソルを左端のレーンの真ん中に合わせ、置いたときカーソルのレーンが左端になるようにする
   e.dataTransfer.setDragImage(dragImgCanvas, image.hotX, image.hotY);
   setTimeout(() => document.body.removeChild(dragImgCanvas), 0);
 }
@@ -108,7 +109,7 @@ container.addEventListener('drop', (e) => {
         targetSlide.sectionCurves.splice(insertSectionIdx, 0, currentCurve);
 
         const newMid = { id: Date.now() + Math.random(), lane, width, tick };
-        if (type === 'mid_nojudge') newMid.noJudge = true;//判定・音・ノーツ数なしの中間
+        if (type === 'mid_nojudge') newMid.noJudge = true; // 判定・音・ノーツ数なしの中間
         targetSlide.intermediates.push(newMid);
         targetSlide.intermediates.sort((a, b) => a.tick - b.tick);
         selectedInfoList = [{ note: targetSlide, mode: 'part', part: 'mid', midId: newMid.id }];
@@ -161,7 +162,7 @@ container.addEventListener('drop', (e) => {
 
 // ===== 譜面上のノーツを左サイドバーへドラッグして捨てる =====
 const trashArea = document.getElementById('sidebar-left');
-let dragGhost = null; // キャンバスの外にいる間、カーソルについてくるノーツの見た目
+let dragGhost = null; // キャンバスの外でカーソルに付けるノーツの見た目
 
 function isOverTrash(e) {
   const r = trashArea.getBoundingClientRect();
@@ -177,7 +178,7 @@ function setTrashHover(on) {
   trashArea.classList.toggle('trash-hover', on);
 }
 
-// ドラッグしているノーツの見た目（TAP・HOLD・スライド・中間・線）。何個かまとめて運んでいるときは数を添える
+// ドラッグ中のノーツの見た目。複数運んでいるときは数を添える
 function createDragGhost() {
   const hit = dragTarget.primaryHit;
   const note = hit.note;
@@ -215,7 +216,7 @@ function endTrashDrag() {
   removeDragGhost();
 }
 
-// ドラッグ中のノーツを消す。ドラッグを始めたとき（mousedown）に記録した状態へ Undo で戻れるので、ここでは記録を足さない
+// ドラッグ中のノーツを消す。ドラッグ開始時に記録済みなので、ここでは取り消しの記録を足さない
 function trashDraggedNotes() {
   endTrashDrag();
   undoBatchDepth++;
@@ -228,8 +229,8 @@ function trashDraggedNotes() {
   draw();
 }
 
-// ノーツをドラッグしてキャンバスの外へ出たら、ノーツの見た目をカーソルにつけて運ぶ
-// 左サイドバーの上に来たら「捨てる場所」として光らせる
+// キャンバスの外へドラッグしたら、ノーツの見た目をカーソルに付けて運ぶ
+// 左サイドバーの上では捨てる場所として光らせる
 window.addEventListener('mousemove', (e) => {
   if (!dragTarget || isPlaying) {
     if (dragGhost || trashArea.classList.contains('trash-hover')) endTrashDrag();
@@ -237,7 +238,7 @@ window.addEventListener('mousemove', (e) => {
   }
   setTrashHover(isOverTrash(e));
   if (isOverCanvas(e)) {
-    removeDragGhost(); // キャンバスの上では、ノーツそのものが動く
+    removeDragGhost(); // キャンバスの上ではノーツそのものが動く
     return;
   }
   if (!dragGhost) {

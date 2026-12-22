@@ -1,5 +1,6 @@
 // 一時保存と書き出し
 
+// ===== ファイル名 =====
 function sanitizeFileNamePart(text) {
   return String(text).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').replace(/\s+/g, '_').trim();
 }
@@ -9,12 +10,12 @@ function getTitleForFileName() {
   return sanitizeFileNamePart(title) || 'untitled';
 }
 
-// 出力時はフォームで難易度・レベルが必ず入力済み。例: 楽曲名_ELUSIVE_Lv9
+// 例: 楽曲名_ELUSIVE_Lv9。書き出すときは難易度とレベルが必ず入っている
 function getExportFileBaseName() {
   return `${getTitleForFileName()}_${chartMeta.difficulty}_Lv${chartMeta.level}`;
 }
 
-// 一時保存は難易度などが未定でもよいので、楽曲名と日時だけにする。例: 楽曲名_temp_20261023_1530
+// 例: 楽曲名_temp_20261023_1530。一時保存は難易度が未定でもよいので日時を使う
 function getTempFileBaseName() {
   return `${getTitleForFileName()}_temp_${getTimestampForFileName()}`;
 }
@@ -25,8 +26,9 @@ function getTimestampForFileName() {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
 }
 
+// ===== 一時保存 =====
 function saveTempData() {
-  writeChartBackup(); // オートセーブ OFF のときも、保存を押したらブラウザにも保存する
+  writeChartBackup(); // オートセーブ OFF でもブラウザに保存する
   syncBranchNodes();
   const chartData = {
     meta: buildEditorMeta(),
@@ -43,6 +45,7 @@ function saveTempData() {
   showNotification("一時保存ファイルを保存しました");
 }
 
+// ===== 書き出し =====
 function initExportForm() {
   const difficultySelect = document.getElementById('exportDifficultySelect');
   difficultySelect.innerHTML = '<option value="">選択してください</option>' +
@@ -60,12 +63,12 @@ function isExportModalOpen() {
   return document.getElementById('modal-export-overlay').style.display === 'flex';
 }
 
-// 確認のため、入力済みの情報があっても出力時は必ずフォームを表示する
+// 確認のため、入力済みでも必ずフォームを出す
 function exportData() {
   if (isPlaying) return;
   syncBranchNodes();
   if (errorListObjects.length > 0) {
-    alert("【出力不可】譜面にエラーが存在するため出力できません。\n右サイドバーのエラーリストをご確認ください。");
+    alert("譜面にエラーがあるため出力できません。\n右サイドバーのエラーリストをご確認ください。");
     return;
   }
 
@@ -95,7 +98,7 @@ function readExportForm() {
   };
 }
 
-// キャンセル時も入力途中の内容は保持しておく
+// キャンセルしても入力途中の内容は残す
 function closeExportModal() {
   chartMeta = readExportForm();
   triggerAutoSave();
@@ -121,7 +124,7 @@ function confirmExport() {
   writeExportFile();
 }
 
-// 書き出す形の譜面データ（ゲームが読む JSON）。出力とプレビューで同じものを使う
+// ゲームが読む形の譜面データ。書き出しとプレビューで共通
 function buildChartData() {
   syncBranchNodes();
   const sortedNotes = JSON.parse(JSON.stringify(notes)).sort((a, b) => {

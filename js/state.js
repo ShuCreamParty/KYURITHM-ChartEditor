@@ -37,7 +37,7 @@ function createEmptyChartMeta() {
 function applyChartMeta(meta) {
   chartMeta = createEmptyChartMeta();
   if (!meta) return;
-  // 旧バージョンで title に入っていた仮の値は楽曲名として扱わない
+  // 旧版が title に入れていた仮の名前は楽曲名にしない
   const legacyPlaceholders = ['KYURITHM_Chart', 'KYURITHM_Chart_AutoSave', 'KYURITHM_Chart_Temp'];
   if (typeof meta.title === 'string' && !legacyPlaceholders.includes(meta.title)) {
     chartMeta.title = meta.title;
@@ -51,7 +51,7 @@ function applyChartMeta(meta) {
 
 let cachedBpmTimeline = null;
 let playbackStartTick = 0;
-let playbackLeadInTicks = 0; // 最初から再生するときの前置き（tick）
+let playbackLeadInTicks = 0;
 
 function invalidateBpmCache() {
   cachedBpmTimeline = null;
@@ -103,7 +103,7 @@ function updateAudioNameDisplays(fileName) {
     sidebarText.classList.toggle('empty', !fileName);
   }
   const removeBtn = document.getElementById('btnRemoveAudio');
-  if (removeBtn) removeBtn.disabled = !fileName; // 楽曲がないときは外せない
+  if (removeBtn) removeBtn.disabled = !fileName;
 }
 
 function buildEditorMeta() {
@@ -116,9 +116,10 @@ function buildEditorMeta() {
   };
 }
 
-// オートセーブ（設定の「エディタ」タブ）。OFF のときは保存（Ctrl+S）を押したときだけブラウザに保存する
+// ===== 自動保存 =====
+// オートセーブ OFF のときは、保存（Ctrl+S）のときだけ書く
 let autoSaveEnabled = true;
-let hasUnsavedChanges = false; // オートセーブ OFF で、まだ保存していない変更があるか
+let hasUnsavedChanges = false;
 
 function triggerAutoSave() {
   if (!autoSaveEnabled) {
@@ -168,6 +169,8 @@ function loadAutoSavedData() {
   }
 }
 
+// ===== 楽曲の保存 =====
+// 楽曲は大きいので localStorage ではなく IndexedDB に置く
 function openAudioDb() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) {
@@ -181,7 +184,6 @@ function openAudioDb() {
   });
 }
 
-// mode: 'readonly' | 'readwrite'。run(store) が返したリクエストの結果を返す
 async function withAudioStore(mode, run) {
   const db = await openAudioDb();
   try {
@@ -202,7 +204,7 @@ async function saveAudioBackup(file) {
     await withAudioStore('readwrite', store => store.put({ name: file.name, blob: file }, AUDIO_BACKUP_KEY));
   } catch (err) {
     console.error('Failed to save the audio backup.', err);
-    showNotification("楽曲をブラウザに保存できませんでした（容量不足の可能性があります）");
+    showNotification("楽曲をブラウザに保存できませんでした");
   }
 }
 
@@ -214,7 +216,6 @@ async function clearAudioBackup() {
   }
 }
 
-// ページを開いたときに、前回読み込んだ楽曲を復元する
 async function loadAudioBackup() {
   const seq = audioChangeSeq;
   let record;
@@ -225,7 +226,7 @@ async function loadAudioBackup() {
     return;
   }
   if (!record || !record.blob) return;
-  // 復元を待っている間に楽曲が読み込まれた・削除された場合はそちらを優先する
+  // 待っている間に楽曲が読み込まれた・削除されたら、そちらを優先する
   if (seq !== audioChangeSeq || isAudioDecoding) return;
 
   const actx = getAudioContext();
@@ -245,7 +246,6 @@ async function loadAudioBackup() {
   } catch (err) {
     console.error('Failed to decode the audio backup.', err);
   } finally {
-    // 途中で別の楽曲の読み込みが始まっていたら、読み込み中の状態はそちらに任せる
     if (seq === audioChangeSeq) isAudioDecoding = false;
   }
 }
@@ -257,7 +257,7 @@ async function removeAudio() {
     showNotification("削除する楽曲はありません");
     return;
   }
-  if (!confirm("読み込んでいる楽曲と、ブラウザに保存した楽曲を削除しますか？\n（譜面データは消えません）")) {
+  if (!confirm("楽曲データを削除しますか？\n（譜面データは消えません）")) {
     return;
   }
 
@@ -283,7 +283,7 @@ function closeSettingsModal() {
 }
 
 function resetChart() {
-  if (!confirm("現在の譜面データ・楽曲および自動バックアップを破棄して初期化しますか？")) {
+  if (!confirm("現在の譜面データ・楽曲を破棄して初期化しますか？")) {
     return;
   }
 
@@ -321,17 +321,17 @@ function resetChart() {
   logConsole("譜面を初期化しました");
 }
 
+// ===== 設定 =====
 function clampZoomPercent(value) {
   return Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, Math.round(Number(value) || 100)));
 }
 
-// 譜面速度は譜面データではなく、このブラウザの表示設定として保存する。
-// ページを開いたときと設定を変えたときに、ズームをこの値(%)にそろえる。
+// 譜面速度は譜面ではなく、このブラウザの設定として保存する
 function loadEditorPrefs() {
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     applyExperimental(prefs.experimental === true);
-    applyAutoSave(prefs.autoSave !== false); // 保存したことがなければ ON（今までと同じ動き）
+    applyAutoSave(prefs.autoSave !== false);
     if (prefs.hiSpeedPercent !== undefined) {
       const percent = clampZoomPercent(prefs.hiSpeedPercent);
       document.getElementById('hiSpeedInput').value = percent;
@@ -355,7 +355,6 @@ function saveEditorPrefs() {
   }
 }
 
-// 試験的機能の ON/OFF を切り替えて保存する
 function setExperimental(on) {
   applyExperimental(on);
   saveEditorPrefs();
@@ -366,7 +365,7 @@ function setExperimental(on) {
 function setAutoSave(on) {
   applyAutoSave(on);
   saveEditorPrefs();
-  if (on) writeChartBackup(); // ON に戻したら、今の譜面をすぐ保存する
+  if (on) writeChartBackup();
   showNotification(`オートセーブを ${on ? 'ON' : 'OFF'} にしました`);
 }
 
@@ -376,20 +375,18 @@ function applyAutoSave(on) {
   if (btn) btn.setAttribute('aria-checked', String(on));
 }
 
-// オートセーブ OFF で保存していない変更があるときは、ページを閉じる前に確かめる
 window.addEventListener('beforeunload', (e) => {
   if (autoSaveEnabled || !hasUnsavedChanges) return;
   e.preventDefault();
   e.returnValue = '';
 });
 
-// 状態とボタンの表示だけを変える（保存しない）
 function applyExperimental(on) {
   experimentalEnabled = on;
   document.body.classList.toggle('experimental-on', on);
   const btn = document.getElementById('experimentalToggle');
   if (btn) {
-    btn.setAttribute('aria-checked', String(on)); // トグルスイッチの見た目は CSS が aria-checked で切り替える
+    btn.setAttribute('aria-checked', String(on));
   }
 }
 

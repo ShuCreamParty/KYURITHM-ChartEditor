@@ -1,19 +1,19 @@
-// すぐ出るツールチップ。data-tooltip（と、ふつうの title）を、ブラウザの遅いツールチップの代わりに出す。
-// 「?」（.tip）と設定の項目名・コマンドの結果はすぐ、ほかのボタンなどは少し待ってから出す（マウスを動かすたびにちらつかないように）
+// すぐ出るツールチップ。data-tooltip と title を、ブラウザの遅いツールチップの代わりに出す
+// 「?」や項目名はすぐ、ほかはちらつかないよう少し待ってから出す
 const TOOLTIP_INSTANT_SELECTOR = '.tip, .settings-label, .cmd-status, .keycap, .side-heading-label';
 const TOOLTIP_DELAY_MS = 350;
-const TOOLTIP_MARGIN = 8; // 画面の端・要素との間
+const TOOLTIP_MARGIN = 8;
 
 let tooltipEl = null;
 let tooltipTarget = null;
 let tooltipTimer = null;
 
+// title はブラウザのツールチップが出ないよう data-tooltip へ移す。付け直された title も新しい方を使う
 function tooltipTextOf(el) {
-  // title はブラウザのツールチップが出ないよう、最初に触れたときに data-tooltip へ移す
   if (el.hasAttribute('title')) {
     const t = el.getAttribute('title');
     el.removeAttribute('title');
-    el.dataset.tooltip = t; // あとから title を付け直した場合（ファイル名など）も新しい方を使う
+    el.dataset.tooltip = t;
   }
   return el.dataset.tooltip || '';
 }
@@ -39,7 +39,6 @@ function showTooltip(el) {
   tooltipEl.textContent = text;
   tooltipEl.classList.add('show');
 
-  // 下に出す。はみ出すなら上へ。左右は画面の中に収める
   const r = el.getBoundingClientRect();
   const tw = tooltipEl.offsetWidth;
   const th = tooltipEl.offsetHeight;
@@ -70,7 +69,7 @@ document.addEventListener('pointerover', (e) => {
   if (el) scheduleTooltip(el);
   else if (tooltipTarget) hideTooltip();
 });
-document.addEventListener('pointerdown', hideTooltip, true); // 押したら消す
+document.addEventListener('pointerdown', hideTooltip, true);
 document.addEventListener('focusin', (e) => { // キーボードで移ったときも出す
   const el = findTooltipTarget(e.target);
   if (el && e.target.matches(':focus-visible')) scheduleTooltip(el);

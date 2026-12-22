@@ -5,8 +5,8 @@ on:
   push:
     branches: [main]
   release:
-    types: [published] # Release に preview.zip を上げたときも公開し直す
-  workflow_dispatch: # Actions の画面から手で動かす用
+    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,10 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # 全部の履歴を確かめるため
+          fetch-depth: 0
       - name: noreply 以外のアドレスがないか調べる
         run: |
-          # 使ってよいのは GitHub の noreply アドレスだけ（Web 上の操作のコミッターは noreply@github.com になる）
+          # 使ってよいのは GitHub の noreply アドレスだけ
           ok='(@users\.noreply\.github\.com|^noreply@github\.com)$'
           bad=$(git log --format='%h %ae %ce' | awk -v ok="$ok" '$2 !~ ok || $3 !~ ok { print $1 }')
           if [ -n "$bad" ]; then
@@ -51,8 +51,9 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/
-          cp -r css js _site/ # 見た目と動き（index.html が読む）。サイトのファイルを増やしたらここにも足す
-          touch _site/.nojekyll # Jekyll の変換をしない（Unity のファイルをそのまま配る）
+          cp -r css js _site/
+          touch _site/.nojekyll
+          
           if gh release view --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release download --repo "$GITHUB_REPOSITORY" --pattern preview.zip --dir "$RUNNER_TEMP"
             unzip -q "$RUNNER_TEMP/preview.zip" -d _site/preview

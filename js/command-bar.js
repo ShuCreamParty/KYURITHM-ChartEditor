@@ -1,9 +1,9 @@
-// 左下のコマンド欄: 1 行の入力・候補の表示・入力の履歴・1 行の結果表示・出力の履歴（開いたときだけ）
-// コマンドの中身は console.js（COMMAND_DEFS / executePipelineCommands）
+// 左下のコマンド欄: 入力・候補・入力の履歴・結果の表示・出力の履歴
+// コマンドの中身は console.js の COMMAND_DEFS と executePipelineCommands
 
-let commandSuggestions = []; // いま出している候補（COMMAND_DEFS の要素）
-let commandSuggestIndex = -1; // 強調している候補（-1 なら候補なし）
-let commandSuggestPicked = false; // 矢印で候補を選んだか（Enter で補完するか実行するかを分ける）
+let commandSuggestions = []; // いま出している COMMAND_DEFS の要素
+let commandSuggestIndex = -1; // 強調している候補。-1 なら無し
+let commandSuggestPicked = false; // 矢印で選んだか。Enter で補完するか実行するかを分ける
 
 function getCommandInput() {
   return document.getElementById('cmdInput');
@@ -21,12 +21,12 @@ function leaveCommandInput() {
   getCommandInput().blur();
 }
 
-// 1 行の結果表示。複数行の出力（SPEC など）は出力の履歴を開いて見せる
+// 1 行の結果表示。複数行の出力は出力の履歴を開いて見せる
 function showCommandStatus(msg) {
   const el = document.getElementById('cmdStatus');
   const lines = msg.split('\n');
-  el.textContent = lines.length > 1 ? `${lines[0]}（下に全文）` : lines[0];
-  el.dataset.tooltip = el.scrollWidth > el.clientWidth || lines.length > 1 ? msg.slice(0, 400) : ''; // 切れて見えるときだけ、ホバーで全文
+  el.textContent = lines.length > 1 ? `${lines[0]} …` : lines[0];
+  el.dataset.tooltip = el.scrollWidth > el.clientWidth || lines.length > 1 ? msg.slice(0, 400) : ''; // 切れて見えるときだけホバーで全文を出す
   el.classList.toggle('error', /^Error/.test(msg));
   if (lines.length > 1) setCommandLogOpen(true);
 }
@@ -43,7 +43,7 @@ function toggleCommandLog() {
 }
 
 // ===== 候補 =====
-// 1 語目を打っている間だけ、名前か別名が打った文字で始まるコマンドを出す（パイプ | の後ろも 1 語目として扱う）
+// 1 語目を打っている間だけ候補を出す。| の後ろも 1 語目として扱う
 function currentCommandWord(value) {
   const segment = value.split('|').pop().replace(/^\s+/, '');
   return /\s/.test(segment) ? null : segment.toUpperCase();
@@ -52,11 +52,11 @@ function currentCommandWord(value) {
 function updateCommandSuggest() {
   const word = currentCommandWord(getCommandInput().value);
   if (!word) { hideCommandSuggest(); return; }
-  // 名前で一致するものを先、別名で一致するものを後に並べる
+  // 名前で一致するものを先、別名で一致するものを後に
   const byName = COMMAND_DEFS.filter(d => d.name.startsWith(word));
   const byAlias = COMMAND_DEFS.filter(d => !byName.includes(d) && d.aliases.some(a => a.startsWith(word)));
   commandSuggestions = byName.concat(byAlias);
-  // 打った文字とぴったり同じなら、もう候補はいらない
+  // 打った文字とぴったり同じなら候補はいらない
   if (commandSuggestions.length === 1 && (commandSuggestions[0].name === word || commandSuggestions[0].aliases.includes(word))) {
     commandSuggestions = [];
   }
@@ -83,7 +83,7 @@ function hideCommandSuggest() {
   renderCommandSuggest();
 }
 
-// 候補で 1 語目を置き換える（引数があるコマンドは続けて打てるよう空白を足す）
+// 候補で 1 語目を置き換える。引数があるコマンドは続けて打てるよう空白を足す
 function applyCommandSuggest(index) {
   const def = commandSuggestions[index];
   if (!def) return;
@@ -98,9 +98,9 @@ function applyCommandSuggest(index) {
 }
 
 // ===== 入力欄のキー =====
-//   候補が出ているとき: ↑↓ で選ぶ、Tab で補完、Enter は矢印で選んだときだけ補完（それ以外は実行）
-//   候補がないとき: ↑↓ で入力の履歴、Enter で実行
-//   Esc: 候補を閉じる → もう一度でキャンバスに戻る
+//   候補あり: ↑↓ で選ぶ、Tab で補完、Enter は矢印で選んだときだけ補完し、それ以外は実行
+//   候補なし: ↑↓ で入力の履歴、Enter で実行
+//   Esc: 候補を閉じる。もう一度でキャンバスに戻る
 function handleCommand(e) {
   const input = getCommandInput();
   const suggesting = commandSuggestions.length > 0;
@@ -126,7 +126,7 @@ function handleCommand(e) {
     return;
   }
   if (e.key === 'Tab') {
-    e.preventDefault(); // 候補がないときも、フォーカスが外へ飛ばないように
+    e.preventDefault(); // 候補がなくてもフォーカスを外へ飛ばさない
     return;
   }
   if (e.key === 'ArrowUp') {
@@ -158,6 +158,5 @@ function handleCommand(e) {
   }
 }
 
-// 入力欄から離れたら候補を閉じる
 document.getElementById('cmdInput').addEventListener('blur', () => hideCommandSuggest());
 document.getElementById('cmdInput').addEventListener('input', () => { commandSuggestPicked = false; });

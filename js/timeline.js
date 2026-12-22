@@ -1,5 +1,7 @@
-// BPM・時間と tick の変換・スライドの判定点・ノーツ数・拍子・スクロール範囲
+// BPM と tick・秒の変換、スライドの判定点、ノーツ数、拍子
 
+// ===== BPM =====
+// BPM 変更はノーツが来る秒だけを変え、流れる速さは変えない。ゲームと同じ扱い
 function getBpmTimeline() {
   if (cachedBpmTimeline) return cachedBpmTimeline;
 
@@ -81,18 +83,19 @@ function getBpmAtTick(tick) {
   return bpm;
 }
 
-// スライドの一定間隔判定: BPM120未満は16分、240未満は8分、それ以上は4分
+// ===== スライドの判定点とノーツ数 =====
+// 以下はゲームの NoteManager.SlideCheckpointTicks と同じ決まり。変えたらゲームも直す
+
+// 一定間隔判定の間隔。その位置の BPM で決まる
 function getSlideJudgeInterval(bpm) {
   if (bpm < 120) return BASE_TICKS / 16;
   if (bpm < 240) return BASE_TICKS / 8;
   return BASE_TICKS / 4;
 }
 
-// 始点 + 中間 + 終点 + 一定間隔判定。間隔は始点・中間ごとに数え直し、
-// 次の判定までの間隔はその判定位置の BPM で決まる。分岐の接続点は親の中間として数える。
-// 判定なしの中間（noJudge）は判定点にせず、間隔も数え直さない（始点と終点の間の空間として扱う）。
-// ゲームの NoteManager.SlideCheckpointTicks も同じ決まり。変えたらゲームも直す
-// kind: start / mid / tick(一定間隔) / end。shared は分岐の接続点で、親の中間として数えるためコンボに含めない。
+// 始点・中間・終点と一定間隔の判定点。間隔は始点と中間ごとに数え直す
+// 判定なしの中間は判定点にせず、間隔も数え直さない
+// shared は分岐の接続点。親の中間として数えるのでコンボに含めない
 function getSlideJudgePoints(n) {
   const isBranchStartConnect = (n.parentId && n.parentMidId && n.branchType === 'end');
   const isBranchEndConnect = (n.parentId && n.parentMidId && n.branchType === 'start');
@@ -120,6 +123,7 @@ function countSlideCombo(n) {
   return getSlideJudgePoints(n).filter(p => !p.shared).length;
 }
 
+// 総ノーツ数は書き出すときに meta.totalNotes に入り、ゲームが自分の数え方と比べる
 function getNoteCounts() {
   const counts = { tap: 0, hold: 0, slide: 0, slideObjects: 0, bpm: 0, signature: 0 };
   notes.forEach(n => {
@@ -137,9 +141,8 @@ function getNoteCounts() {
 }
 
 // ===== 拍子 =====
-// 拍子変更線（type: 'signature'）は小節の長さを変える。線のある位置から新しい小節が始まる
-// （線が小節の途中にあれば、その前の小節は途中で切れる）。ノーツの時刻（秒）や流れる速さは変わらない
-// ゲームの小節線（NoteManager.CreateBarLines）も同じ決まりで引く。変えたらゲームも直す
+// 拍子変更線の位置から新しい小節が始まる。変わるのは小節線の位置だけ
+// ゲームの NoteManager.BarStartTicks と同じ決まり。変えたらゲームも直す
 const SIGNATURE_DENOMINATORS = [1, 2, 4, 8, 16, 32];
 const SIGNATURE_LINE_COLOR = '#22c55e';
 const MAX_SIGNATURE_NUMERATOR = 32;
@@ -148,7 +151,6 @@ function isLineNote(n) {
   return n.type === 'bpm' || n.type === 'signature';
 }
 
-// 拍子の区間（tick 順）。tick 0 は 4/4（0 に拍子変更線があればそれ）
 function getSignatureTimeline() {
   const map = new Map([[0, { numerator: 4, denominator: 4 }]]);
   notes
@@ -171,7 +173,7 @@ function getSignatureAtTick(tick) {
   return current;
 }
 
-// tick 0 から toTick までの小節の頭を順に cb(開始tick, 小節番号(1から), 長さtick, 拍子) で渡す
+// 小節ごとに cb(開始tick, 小節番号, 長さtick, 拍子) を呼ぶ。小節番号は 1 から
 function forEachBar(toTick, cb) {
   const timeline = getSignatureTimeline();
   let number = 1;
@@ -186,7 +188,6 @@ function forEachBar(toTick, cb) {
   }
 }
 
-// tick を含む小節 { start, number, length, numerator, denominator }
 function getBarAtTick(tick) {
   let found = null;
   forEachBar(Math.max(0, tick), (start, number, length, s) => {
@@ -195,8 +196,7 @@ function getBarAtTick(tick) {
   return found;
 }
 
-// 小節の頭を基準に step tick 刻みへ合わせる（拍子が変わっても、どの小節も頭から同じ刻みになる）
-// 小節の長さが刻みで割り切れないとき（7/8 を 4分で区切るなど）は、次の小節の頭の方が近ければそちらに合わせる
+// 小節の頭から step 刻みに合わせる。小節の長さが割り切れないときは次の小節の頭にも吸い付く
 function snapTick(rawTick, step) {
   const bar = getBarAtTick(Math.max(0, rawTick));
   const barEnd = bar.start + bar.length;
@@ -204,7 +204,6 @@ function snapTick(rawTick, step) {
   return Math.max(0, Math.abs(barEnd - rawTick) < Math.abs(snapped - rawTick) ? barEnd : snapped);
 }
 
-// "3/4" のような文字列を拍子にする。読めなければ null
 function parseSignature(text) {
   const m = String(text).trim().match(/^(\d+)\s*\/\s*(\d+)$/);
   if (!m) return null;
@@ -213,6 +212,7 @@ function parseSignature(text) {
   return { numerator, denominator };
 }
 
+// ===== スクロール範囲 =====
 function getTotalChartBars() {
   let maxTick = 100 * BASE_TICKS;
   notes.forEach(n => {
@@ -234,7 +234,7 @@ function getMaxScrollY() {
 }
 
 function clampScrollY(val) {
-  // 前置き（最初から再生）の間は、その分だけ上（曲頭より前）まで動けるようにする
+  // 前置きつきの再生中は曲頭より前まで動ける
   const leadMin = -(Math.max(playbackLeadInTicks, BASE_TICKS * 2) / BASE_TICKS) * getEffectiveBarHeight() - JUDGE_LINE_Y_OFFSET;
   return Math.max(Math.min(-500, leadMin), Math.min(getMaxScrollY(), val));
 }
