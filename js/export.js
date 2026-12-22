@@ -67,6 +67,14 @@ function isExportModalOpen() {
 function exportData() {
   if (isPlaying) return;
   syncBranchNodes();
+  if (isAudioDecoding) {
+    alert("楽曲ファイルを読み込み中です。\n読み込みが完了してから出力してください。");
+    return;
+  }
+  if (!audioBuffer) {
+    alert("楽曲ファイルが設定されていません。\n右サイドバーの「楽曲を選択」から選んでください。");
+    return;
+  }
   if (errorListObjects.length > 0) {
     alert("譜面にエラーがあるため出力できません。\n右サイドバーのエラーリストをご確認ください。");
     return;
@@ -142,9 +150,9 @@ function buildChartData() {
       const sectionCurves = n.sectionCurves || [];
 
       const nodes = [
-        { lane: n.startLane, width: n.startWidth, tick: n.startTick },
+        { lane: n.startLane, width: n.startWidth, tick: n.startTick, ...(n.startNoJudge ? { noJudge: true } : {}) },
         ...intermediates,
-        { lane: n.endLane, width: n.endWidth, tick: n.endTick }
+        { lane: n.endLane, width: n.endWidth, tick: n.endTick, ...(n.endNoJudge ? { noJudge: true } : {}) }
       ];
 
       const sections = [];

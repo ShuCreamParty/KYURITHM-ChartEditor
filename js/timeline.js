@@ -95,14 +95,15 @@ function getSlideJudgeInterval(bpm) {
 
 // 始点・中間・終点と一定間隔の判定点。間隔は始点と中間ごとに数え直す
 // 判定なしの中間は判定点にせず、間隔も数え直さない
+// なくした始点・終点は判定点にしない。間隔は、なくした始点からも同じように数える
 // shared は分岐の接続点。親の中間として数えるのでコンボに含めない
 function getSlideJudgePoints(n) {
   const isBranchStartConnect = (n.parentId && n.parentMidId && n.branchType === 'end');
   const isBranchEndConnect = (n.parentId && n.parentMidId && n.branchType === 'start');
   const nodes = [
-    { tick: n.startTick, kind: 'start', shared: !!isBranchStartConnect },
+    { tick: n.startTick, kind: 'start', shared: !!isBranchStartConnect, removed: !!n.startNoJudge },
     ...(n.intermediates || []).filter(m => !m.noJudge).map(m => ({ tick: m.tick, kind: 'mid', shared: false })),
-    { tick: n.endTick, kind: 'end', shared: !!isBranchEndConnect }
+    { tick: n.endTick, kind: 'end', shared: !!isBranchEndConnect, removed: !!n.endNoJudge }
   ].sort((a, b) => a.tick - b.tick);
 
   const points = [];
@@ -116,7 +117,7 @@ function getSlideJudgePoints(n) {
       t += getSlideJudgeInterval(getBpmAtTick(t));
     }
   }
-  return points;
+  return points.filter(p => !p.removed);
 }
 
 function countSlideCombo(n) {

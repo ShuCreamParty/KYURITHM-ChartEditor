@@ -311,6 +311,10 @@ canvas.addEventListener('contextmenu', (e) => {
           }
           menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">この中間ノーツを削除</div>`;
         } else {
+          const edge = SLIDE_EDGES[hit.part];
+          const removed = !!note[edge.flag];
+          menuHTML += `<div class="menu-item" onclick="setSlideEdgeRemoved('${note.id}', '${hit.part}', ${!removed})">${edge.label}を${removed ? '戻す' : 'なくす'}</div>`;
+          menuHTML += `<div class="menu-item" onclick="convertSlideEdgeToHold('${note.id}', '${hit.part}')">${edge.label}を HOLD に変換</div>`;
           menuHTML += `<div class="menu-item" onclick="ctxMenuAction('selectAll')">全体選択に切り替え</div>`;
           menuHTML += `<div class="menu-separator"></div>`;
           menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">削除 Delete</div>`;
@@ -450,6 +454,39 @@ function setCurveForSection(type, noteId, sectionIndex) {
     }
     draw();
   }
+}
+
+// スライドの始点・終点をなくすと、判定・音・ノーツ数がなくなり、ゲームでは表示しない
+// 出力では sections の先頭の from・最後の to に noJudge が付く。ゲームの NoteManager.CreateSlide と合わせる
+const SLIDE_EDGES = {
+  start: { label: '始点', flag: 'startNoJudge', lane: 'startLane', width: 'startWidth', tick: 'startTick' },
+  end: { label: '終点', flag: 'endNoJudge', lane: 'endLane', width: 'endWidth', tick: 'endTick' },
+};
+
+function setSlideFlag(note, flag, on) {
+  if (on) note[flag] = true;
+  else delete note[flag];
+}
+
+function setSlideEdgeRemoved(noteId, part, removed) {
+  const note = notes.find(n => String(n.id) === noteId);
+  if (!note) return;
+  saveState();
+  setSlideFlag(note, SLIDE_EDGES[part].flag, removed);
+  draw();
+}
+
+// 端をなくして、同じ位置に HOLD を置く
+function convertSlideEdgeToHold(noteId, part) {
+  const note = notes.find(n => String(n.id) === noteId);
+  if (!note) return;
+  const edge = SLIDE_EDGES[part];
+  saveState();
+  setSlideFlag(note, edge.flag, true);
+  const hold = { id: Date.now() + Math.random(), type: 'hold', lane: note[edge.lane], width: note[edge.width], tick: note[edge.tick] };
+  notes.push(hold);
+  selectedInfoList = [{ note: hold, mode: 'part', part: 'body' }];
+  draw();
 }
 
 function addBranchByMenu(midId, branchType) {
@@ -640,6 +677,9 @@ function ctxMenuAction(type) {
         const oldSL = n.startLane, oldSW = n.startWidth;
         n.startLane = n.endLane; n.startWidth = n.endWidth;
         n.endLane = oldSL; n.endWidth = oldSW;
+        const oldStartRemoved = n.startNoJudge;
+        setSlideFlag(n, 'startNoJudge', n.endNoJudge);
+        setSlideFlag(n, 'endNoJudge', oldStartRemoved);
 
         if (n.branchType === 'end') n.branchType = 'start';
         else if (n.branchType === 'start') n.branchType = 'end';

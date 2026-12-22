@@ -50,6 +50,59 @@ function createDragImage(type) {
   return { canvas: c, hotX: laneWidth / 2, hotY: mid };
 }
 
+// ===== パレットの絵 =====
+// 置いたときの見た目が分かるよう、譜面と同じ色と形で描く
+const PALETTE_ICON = { width: 44, height: 24, scale: 3 };
+
+function drawPaletteIcon(type) {
+  const { width: W, height: H, scale } = PALETTE_ICON;
+  const c = document.createElement('canvas');
+  c.className = 'palette-icon';
+  c.width = W * scale; c.height = H * scale;
+  const cx = c.getContext('2d');
+  cx.scale(scale, scale);
+
+  const body = (x, y, w, h, color) => {
+    const r = h * NOTE_STYLE.cornerRadius, border = h * NOTE_STYLE.outlineWidth;
+    const outline = cx.createLinearGradient(0, y, 0, y + h);
+    outline.addColorStop(0, '#ffffff'); outline.addColorStop(1, '#000000');
+    cx.fillStyle = outline; cx.beginPath(); cx.roundRect(x, y, w, h, r); cx.fill();
+    cx.fillStyle = color; cx.beginPath(); cx.roundRect(x + border, y + border, w - border * 2, h - border * 2, Math.max(0, r - border)); cx.fill();
+  };
+  // 下の左端 x0 から上の左端 x1 へ伸びる帯
+  const band = (x0, x1, w, bottom, top) => {
+    cx.fillStyle = NOTE_COLORS.slideBody;
+    cx.beginPath(); cx.moveTo(x0, bottom); cx.lineTo(x1, top); cx.lineTo(x1 + w, top); cx.lineTo(x0 + w, bottom); cx.fill();
+  };
+  const dashed = (x0, x1, color, dash, lineWidth) => {
+    cx.strokeStyle = color; cx.lineWidth = lineWidth; cx.setLineDash(dash);
+    cx.beginPath(); cx.moveTo(x0, H / 2); cx.lineTo(x1, H / 2); cx.stroke();
+  };
+
+  if (type === 'tap') {
+    body(6, 7.5, 32, 9, NOTE_COLORS.tap);
+  } else if (type === 'hold') {
+    body(6, 9, 32, 6, NOTE_COLORS.hold);
+  } else if (type === 'slide') {
+    band(4, 20, 20, 18, 6);
+    body(4, 15.5, 20, 5.5, NOTE_COLORS.slide);
+    body(20, 3, 20, 5.5, NOTE_COLORS.slide);
+  } else if (type === 'mid') {
+    band(8, 13, 23, H, 0);
+    cx.fillStyle = NOTE_COLORS.slideMid; cx.fillRect(10.5, 10.75, 23, 2.5);
+  } else if (type === 'mid_nojudge') {
+    band(8, 13, 23, H, 0);
+    dashed(10.5, 33.5, NOTE_COLORS.slideMidNoJudge, [4.5, 3], 1.8);
+  } else {
+    dashed(0, W, PALETTE_DRAG_STYLE[type].color, type === 'bpm' ? [7, 4] : [2, 3], 2.2);
+  }
+  return c;
+}
+
+Object.keys(PALETTE_DRAG_STYLE).forEach(type => {
+  document.querySelector(`.palette-btn.btn-${type}`).prepend(drawPaletteIcon(type));
+});
+
 function onPaletteDragStart(e, type) {
   selectTool(type);
   e.dataTransfer.setData('text/plain', type);

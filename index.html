@@ -24,7 +24,7 @@
       <div class="palette-btn btn-mid" draggable="true" ondragstart="onPaletteDragStart(event, 'mid')"
         onclick="selectTool('mid')">MID</div>
       <div class="palette-btn btn-mid_nojudge" draggable="true" ondragstart="onPaletteDragStart(event, 'mid_nojudge')"
-        onclick="selectTool('mid_nojudge')" title="判定と音がなく、描画されない MID">MID(判定なし)</div>
+        onclick="selectTool('mid_nojudge')" title="判定と音がなく、描画されない MID">MID 判定なし</div>
       <div class="palette-btn btn-bpm" draggable="true" ondragstart="onPaletteDragStart(event, 'bpm')"
         onclick="selectTool('bpm')">BPM線</div>
       <div class="palette-btn btn-signature" draggable="true" ondragstart="onPaletteDragStart(event, 'signature')"
@@ -32,8 +32,9 @@
     </div>
 
     <div class="control-item" style="margin-top: 4px;">
-      <label>分割数</label>
-      <select id="splitSelect" onchange="draw()">
+      <div class="side-heading"><span class="side-heading-label" data-shortcut="split" data-label="粗く / 細かく">分割数</span></div>
+      <div id="splitButtons" class="split-buttons"></div>
+      <select id="splitSelect" hidden>
         <option value="2">2</option>
         <option value="3">3</option>
         <option value="4" selected>4</option>
@@ -85,24 +86,22 @@
   <!-- 右サイドバー -->
   <div id="sidebar-right">
     <div class="side-top-actions">
-      <button type="button" class="btn-ghost" onclick="openSettingsModal()">⚙ 設定</button>
-      <button type="button" class="btn-ghost" onclick="openHelpModal()">? ヘルプ</button>
+      <button type="button" class="btn-ghost" onclick="openSettingsModal()">設定</button>
+      <button type="button" class="btn-ghost" onclick="openHelpModal()">ヘルプ</button>
     </div>
 
     <section class="side-section">
-      <div class="side-label">楽曲</div>
       <div class="song-bar">
         <button type="button" class="song-name" onclick="document.getElementById('audioFile').click()">
           <span class="song-icon">♪</span><span id="sidebarAudioName" class="sidebar-audio-name">楽曲を選択</span>
         </button>
-        <button type="button" id="btnRemoveAudio" class="song-remove" onclick="removeAudio()" title="楽曲を外す" disabled>×</button>
+        <button type="button" id="btnRemoveAudio" class="song-remove" onclick="removeAudio()" title="楽曲を外す" disabled>✕</button>
       </div>
       <input type="file" id="audioFile" accept="audio/*" onchange="loadAudio(event)">
       <input type="file" id="jsonFileInput" accept=".json" onchange="loadJsonData(event)">
     </section>
 
     <section class="side-section">
-      <div class="side-label">譜面ファイル</div>
       <div class="file-actions">
         <button type="button" class="btn-ghost" onclick="document.getElementById('jsonFileInput').click()">読込</button>
         <button type="button" class="btn-ghost" onclick="saveTempData()" data-shortcut="save" data-label="譜面をファイルに一時保存">保存</button>
@@ -111,7 +110,6 @@
     </section>
 
     <section id="play-controls" class="side-section">
-      <div class="side-label">再生</div>
       <div class="play-row">
         <button id="btnPlayCurrent" class="btn-primary" onclick="playFromCurrent()" data-shortcut="play" data-label="現在位置から再生">再生</button>
         <button id="btnPlayStart" class="btn-ghost" onclick="playFromStart()" data-shortcut="restart" data-label="最初から再生">最初から</button>
@@ -119,8 +117,7 @@
       </div>
     </section>
 
-    <section class="side-section">
-      <div class="side-label">プレビュー</div>
+    <section class="side-section preview-section">
       <button id="btnPreview" class="btn-ghost btn-wide" onclick="openPreview()">ゲーム画面で確認</button>
     </section>
 
@@ -138,7 +135,6 @@
     </section>
 
     <section class="side-section">
-      <div class="side-label">音量</div>
       <div class="volume-group">
         <div class="volume-row">
           <span class="volume-label">楽曲</span>

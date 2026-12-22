@@ -44,7 +44,20 @@ function applyChartSnapshot(raw) {
   updateAudioConfig();
 }
 
+// 編集を始める前の状態。譜面が実際に変わったときだけ履歴に積む
+let pendingUndoSnapshot = null;
+
+function commitPendingUndo(current = chartSnapshot()) {
+  const before = pendingUndoSnapshot;
+  pendingUndoSnapshot = null;
+  if (before === null || before === current) return;
+  pushUndoSnapshot(before);
+  triggerAutoSave();
+}
+
+// raw は変える直前の状態
 function pushUndoSnapshot(raw) {
+  commitPendingUndo(raw);
   if (undoStack.length >= MAX_HISTORY) undoStack.shift();
   undoStack.push(raw);
   redoStack = [];
@@ -55,9 +68,14 @@ let undoBatchDepth = 0;
 
 function saveState() {
   syncBranchNodes();
-  if (undoBatchDepth === 0) pushUndoSnapshot(chartSnapshot());
+  if (undoBatchDepth === 0) {
+    const current = chartSnapshot();
+    commitPendingUndo(current);
+    pendingUndoSnapshot = current;
+    // ドラッグは離すまで変わり続けるので、mouseup で積む
+    queueMicrotask(() => { if (!dragTarget) commitPendingUndo(); });
+  }
   invalidateBpmCache();
-  queueMicrotask(triggerAutoSave);
 }
 
 // サイドバーの BPM・オフセットを手で変えたとき。フォーカス時に覚えた変更前の値で記録する
@@ -206,6 +224,7 @@ function addBranch(parentSlide, midId, branchType) {
 }
 
 function undo() {
+  commitPendingUndo();
   if (undoStack.length === 0) return;
   redoStack.push(chartSnapshot());
   applyChartSnapshot(undoStack.pop());
@@ -216,6 +235,7 @@ function undo() {
 }
 
 function redo() {
+  commitPendingUndo();
   if (redoStack.length === 0) return;
   undoStack.push(chartSnapshot());
   applyChartSnapshot(redoStack.pop());

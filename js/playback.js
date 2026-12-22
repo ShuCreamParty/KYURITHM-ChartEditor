@@ -5,15 +5,14 @@ function canStartPlayback() {
     alert("楽曲ファイルを読み込み中です。\n読み込みが完了してから再生してください。");
     return false;
   }
-  if (!audioBuffer) {
-    alert("楽曲ファイルが設定されていません。\n右サイドバーの「楽曲を選択」から選んでください。");
-    return false;
-  }
-  if (errorListObjects.length > 0) {
-    alert("譜面にエラーがあるため再生できません。\n右サイドバーのエラーリストをご確認ください。");
-    return false;
-  }
   return true;
+}
+
+// 楽曲がないときは、最後のノーツの 1 小節後で止める
+function getPlaybackEndTime(startTick) {
+  if (audioBuffer) return getAudioDuration();
+  const lastTick = notes.reduce((max, n) => Math.max(max, n.type === 'slide' ? n.endTick : n.tick), startTick);
+  return tickToTime(lastTick + BASE_TICKS) + audioOffset;
 }
 
 // 最後まで再生して止まった位置。動かさずにもう一度再生したら最初から
@@ -42,6 +41,9 @@ function playFromStart() {
   startPlayback(0, BASE_TICKS); // 1 小節前から。曲頭までは先頭の BPM で画面だけ進む
 }
 
+let playbackEndTime = 0;
+
+// エラーがあっても再生できる。楽曲がなければノーツ音だけ鳴らす
 function startPlayback(startTick, leadInTicks = 0) {
   playbackEndedScrollY = null;
   const leadInSec = tickToTime(leadInTicks);
@@ -56,15 +58,20 @@ function startPlayback(startTick, leadInTicks = 0) {
   // 楽曲ファイルの 0 秒にあたる AudioContext の時刻
   playbackStartCtxTime = startAt - seekTime;
   playbackStartTick = startTick;
+  playbackEndTime = getPlaybackEndTime(startTick);
 
-  musicSource = actx.createBufferSource();
-  musicSource.buffer = audioBuffer;
-  musicSource.connect(musicGain);
-  if (seekTime >= 0) {
-    musicSource.start(startAt, seekTime);
-  } else {
-    // 開始位置が曲頭より前なら、その分遅らせて曲頭から鳴らす
-    musicSource.start(startAt - seekTime, 0);
+  if (audioBuffer) {
+    musicSource = actx.createBufferSource();
+    musicSource.buffer = audioBuffer;
+    musicSource.connect(musicGain);
+    if (seekTime >= 0) {
+      musicSource.start(startAt, seekTime);
+    } else {
+      // 開始位置が曲頭より前なら、その分遅らせて曲頭から鳴らす
+      musicSource.start(startAt - seekTime, 0);
+    }
+  } else if (loadedAudioFileName) {
+    showNotification('楽曲を読み込んでいないため、ノーツ音だけ再生します');
   }
 
   hitEventQueue = buildHitEvents(startTick);
@@ -133,9 +140,9 @@ function buildHitEvents(fromTick) {
       const isBranchStartConnect = (n.parentId && n.parentMidId && n.branchType === 'end');
       const isBranchEndConnect = (n.parentId && n.parentMidId && n.branchType === 'start');
 
-      if (!isBranchStartConnect) push(n.startTick, 'slide_start');
+      if (!isBranchStartConnect && !n.startNoJudge) push(n.startTick, 'slide_start');
       if (n.intermediates) n.intermediates.forEach(m => { if (!m.noJudge) push(m.tick, 'slide_mid'); }); // 判定なしの中間は鳴らさない
-      if (!isBranchEndConnect) push(n.endTick, 'slide_end');
+      if (!isBranchEndConnect && !n.endNoJudge) push(n.endTick, 'slide_end');
       pushSustain(n.startTick, n.endTick);
     }
   });
@@ -179,7 +186,7 @@ function updatePlayback() {
 
   draw();
 
-  if (songTime >= getAudioDuration()) {
+  if (songTime >= playbackEndTime) {
     stopPlay();
     playbackEndedScrollY = scrollY; // 次の再生は最初から
   } else {

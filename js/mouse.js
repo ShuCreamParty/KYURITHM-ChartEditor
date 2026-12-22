@@ -4,6 +4,7 @@
 // クリックで選択・ドラッグ開始。ツールを選んでいれば置く。空いた所では範囲選択
 canvas.addEventListener('mousedown', (e) => {
   if (isPlaying || e.button !== 0) return;
+  document.activeElement.blur(); // 入力中の BPM などを先に確定し、取り消しの順番を守る
 
   const { lane, tick, mouseX, mouseY } = getGridPos(e);
   const width = 4;
@@ -361,6 +362,7 @@ window.addEventListener('mouseup', (e) => {
   if (dragTarget && !isPlaying && isOverTrash(e)) {
     trashDraggedNotes();
     dragTarget = null;
+    commitPendingUndo();
     return;
   }
   endTrashDrag();
@@ -437,6 +439,7 @@ window.addEventListener('mouseup', (e) => {
   });
 
   dragTarget = null;
+  commitPendingUndo();
 });
 
 canvas.addEventListener('wheel', (e) => {

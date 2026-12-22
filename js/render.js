@@ -15,11 +15,11 @@ function draw() {
   // レーン。左右の 8 レーンは斜面
   for (let i = 0; i < TOTAL_LANES; i++) {
     const isSide = (i < 8 || i >= 24);
-    ctx.fillStyle = isSide ? '#1f1832' : '#0b0d16';
+    ctx.fillStyle = isSide ? '#191a1e' : '#0e0f11';
     ctx.fillRect(LANE_OFFSET_X + i * laneWidth, 0, laneWidth, canvas.height);
 
-    ctx.strokeStyle = (i % 4 === 0) ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = (i % 4 === 0) ? 2 : 1;
+    ctx.strokeStyle = (i % 4 === 0) ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(LANE_OFFSET_X + i * laneWidth, 0);
     ctx.lineTo(LANE_OFFSET_X + i * laneWidth, canvas.height);
@@ -27,7 +27,7 @@ function draw() {
   }
 
   // 斜面と底面の境目
-  ctx.strokeStyle = '#4f46e5';
+  ctx.strokeStyle = '#5b6170';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(LANE_OFFSET_X + 8 * laneWidth, 0);
@@ -40,15 +40,20 @@ function draw() {
   const gridStep = BASE_TICKS / split;
   const topTick = ((canvas.height + 10 + scrollY) / effHeight) * BASE_TICKS;
   const bottomTick = ((scrollY - 10) / effHeight) * BASE_TICKS;
-  forEachBar(Math.min(totalBars * BASE_TICKS, topTick), (barStart, barNumber, barLength) => {
+  forEachBar(Math.min(totalBars * BASE_TICKS, topTick), (barStart, barNumber, barLength, signature) => {
     if (barStart + barLength < bottomTick) return;
+    const beatTicks = BASE_TICKS / signature.denominator;
     for (let tick = barStart; tick < barStart + barLength - 1e-6; tick += gridStep) {
       const y = canvas.height - ((tick / BASE_TICKS) * effHeight - scrollY);
       if (y < -10 || y > canvas.height + 10) continue;
 
       const isMainBar = (tick === barStart);
 
-      ctx.strokeStyle = isMainBar ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.25)';
+      // 拍の頭を見分けられるよう、拍より細かい線だけ薄くする
+      const beatPos = (tick - barStart) / beatTicks;
+      const isBeat = gridStep >= beatTicks || Math.abs(beatPos - Math.round(beatPos)) < 1e-6;
+
+      ctx.strokeStyle = isMainBar ? 'rgba(255,255,255,0.85)' : isBeat ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.11)';
       ctx.lineWidth = isMainBar ? 1.5 : 1;
       ctx.beginPath();
       ctx.moveTo(LANE_OFFSET_X, y);
@@ -224,9 +229,9 @@ function draw() {
       }
       else if (type === 'slide') {
         const nodes = [
-          { lane: note.startLane, width: note.startWidth, tick: note.startTick },
+          { lane: note.startLane, width: note.startWidth, tick: note.startTick, noJudge: note.startNoJudge },
           ...(note.intermediates || []),
-          { lane: note.endLane, width: note.endWidth, tick: note.endTick }
+          { lane: note.endLane, width: note.endWidth, tick: note.endTick, noJudge: note.endNoJudge }
         ].sort((a, b) => a.tick - b.tick);
 
         const sectionCurves = note.sectionCurves || [];
@@ -290,11 +295,10 @@ function draw() {
 
           if (isBranchConnectEnd) return;
 
-          const isNoJudgeMid = isMid && nd.noJudge;
           const h = isMid ? NOTE_STYLE.thickness * NOTE_STYLE.slideMidRatio : NOTE_STYLE.thickness;
 
-          if (isNoJudgeMid) {
-            // 判定なしの中間はゲームでは出ない。編集できるよう破線で描く
+          if (nd.noJudge) {
+            // 判定なしの中間と、なくした始点・終点はゲームでは出ない。編集できるよう破線で描く
             ctx.save();
             ctx.strokeStyle = NOTE_COLORS.slideMidNoJudge;
             ctx.lineWidth = 2;
@@ -358,9 +362,9 @@ function draw() {
   }
 
   // 上のレーン番号
-  ctx.fillStyle = '#11131c';
+  ctx.fillStyle = '#17181b';
   ctx.fillRect(0, 0, canvas.width, HEADER_HEIGHT);
-  ctx.strokeStyle = '#2d3145';
+  ctx.strokeStyle = '#2c2e33';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, HEADER_HEIGHT);
@@ -384,7 +388,7 @@ function drawMinimap() {
   const mW = minimapCanvas.width;
   const mH = minimapCanvas.height;
 
-  mCtx.fillStyle = '#0b0d14';
+  mCtx.fillStyle = '#0e0f11';
   mCtx.fillRect(0, 0, mW, mH);
 
   const totalChartTicks = getMinimapTotalTicks();
@@ -414,7 +418,7 @@ function drawMinimap() {
   });
 
   const camBoxY = (1 - cameraRatio) * mH - 8;
-  mCtx.strokeStyle = '#ff007f';
+  mCtx.strokeStyle = '#e4e6ea';
   mCtx.lineWidth = 1.5;
   mCtx.strokeRect(1, Math.max(0, Math.min(mH - 16, camBoxY)), mW - 2, 16);
 }

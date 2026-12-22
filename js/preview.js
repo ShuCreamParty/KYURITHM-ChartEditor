@@ -14,7 +14,7 @@
 //     ready: 指示を受け付けられる ／ position: { tick } いまの位置 ／ ended: 曲が終わった
 
 const PREVIEW_BASE = 'preview/';
-const PREVIEW_CHART_FORMAT = 1; // 譜面形式の版。譜面の形をゲームと一緒に変えたら上げる。manifest の chartFormat と比べる
+const PREVIEW_CHART_FORMAT = 2; // 譜面形式の版。譜面の形をゲームと一緒に変えたら上げる。manifest の chartFormat と比べる
 const PREVIEW_LOADED_KEY = 'kyurithm_preview_loaded_version'; // 読み込み済みのゲームの版。初回と更新後だけ案内を出す
 const PREVIEW_LEAD_IN_TICKS = BASE_TICKS * 2; // 開始位置の2小節手前から曲を流す
 
@@ -64,6 +64,14 @@ function isFirstPreviewLoad() {
 async function openPreview() {
   if (isPlaying) stopPlay();
   if (!canStartPlayback()) return;
+  if (!audioBuffer) {
+    alert("楽曲ファイルが設定されていません。\n右サイドバーの「楽曲を選択」から選んでください。");
+    return;
+  }
+  if (errorListObjects.length > 0) {
+    alert("譜面にエラーがあるためプレビューできません。\n右サイドバーのエラーリストをご確認ください。");
+    return;
+  }
   if (!audioSourceBlob) {
     alert("プレビューには楽曲ファイルが必要です。楽曲ファイルを読み直してください。");
     return;

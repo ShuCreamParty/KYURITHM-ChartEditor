@@ -29,6 +29,34 @@ function selectTool(type) {
   }
 }
 
+// ===== 分割数 =====
+// 値は splitSelect が持ち、画面にはボタンを出す。選択肢にない値は使わない
+function setSplit(value) {
+  const select = document.getElementById('splitSelect');
+  if (![...select.options].some(o => o.value === String(value))) return false;
+  select.value = String(value);
+  document.querySelectorAll('#splitButtons button').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.split === select.value));
+  });
+  return true;
+}
+
+// 1 つ粗く（-1）・細かく（1）する
+function stepSplit(direction) {
+  const select = document.getElementById('splitSelect');
+  const next = select.options[select.selectedIndex + direction];
+  if (next && setSplit(next.value)) draw();
+}
+
+function initSplitButtons() {
+  const select = document.getElementById('splitSelect');
+  document.getElementById('splitButtons').innerHTML = [...select.options].map(o =>
+    `<button type="button" data-split="${o.value}" onclick="setSplit(${o.value}); draw()">${o.value}</button>`).join('');
+  setSplit(select.value);
+}
+
+initSplitButtons();
+
 // ===== 読み込み =====
 // <audio> のシークは MP3 などで後半ほどずれるので、全体を AudioBuffer にデコードして使う
 async function loadAudio(e) {
@@ -109,7 +137,9 @@ function loadJsonData(e) {
               endWidth: endNode.width,
               endTick: endNode.tick,
               intermediates: inters,
-              sectionCurves: curves
+              sectionCurves: curves,
+              ...(startNode.noJudge ? { startNoJudge: true } : {}), // なくした始点・終点
+              ...(endNode.noJudge ? { endNoJudge: true } : {})
             };
 
             if (n.parentId) {
@@ -133,7 +163,7 @@ function loadJsonData(e) {
         if (data.meta) {
           if (data.meta.bpm) document.getElementById('bpmInput').value = data.meta.bpm;
           if (data.meta.offset !== undefined) document.getElementById('audioOffsetInput').value = data.meta.offset;
-          if (data.meta.split) document.getElementById('splitSelect').value = data.meta.split;
+          if (data.meta.split) setSplit(data.meta.split);
           if (data.meta.audioFileName) {
             loadedAudioFileName = data.meta.audioFileName;
             updateAudioNameDisplays(loadedAudioFileName);
@@ -290,6 +320,7 @@ function checkErrors() {
       const a = notes[i], b = notes[j];
 
       if (isLineNote(a) || isLineNote(b)) continue;
+      if (a.startNoJudge || b.startNoJudge) continue; // 始点をなくしたスライドは、始点の位置にノーツを置ける
       if ((a.type === 'hold' && b.type !== 'hold') || (b.type === 'hold' && a.type !== 'hold')) continue;
 
       const tickA = a.tick !== undefined ? a.tick : a.startTick;

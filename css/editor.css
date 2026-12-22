@@ -1,22 +1,22 @@
 /* ===== 色の変数 ===== */
 :root {
-  --bg-base: #0b0e14;
-  --bg-surface: #11161f;
-  --bg-elevated: #181f2c;
-  --bg-hover: #212a3b;
-  --border-subtle: rgba(255, 255, 255, 0.11);
-  --border-strong: rgba(255, 255, 255, 0.2);
-  --text-primary: #e6edf3;
-  --text-secondary: #a6b0bb;
-  --text-muted: #7c8794;
-  --accent: #3b82f6;
-  --accent-hover: #2f6fde;
-  --accent-soft: rgba(59, 130, 246, 0.14);
-  --accent-border: rgba(59, 130, 246, 0.45);
+  --bg-base: #0e0f11;
+  --bg-surface: #1c1d20;
+  --bg-elevated: #292b2f;
+  --bg-hover: #34363b;
+  --border-subtle: #303237;
+  --border-strong: #43464d;
+  --text-primary: #e4e6ea;
+  --text-secondary: #abafb7;
+  --text-muted: #858a93;
+  --accent: #3b7de0;
+  --accent-hover: #4b8bea;
+  --accent-soft: #26364f;
+  --accent-border: #4c7fc8;
   --danger: #e5484d;
   --danger-soft: rgba(229, 72, 77, 0.12);
   --success: #30a46c;
-  --radius: 6px;
+  --radius: 3px;
 }
 
 /* ===== 全体 ===== */
@@ -1990,4 +1990,412 @@ kbd {
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 0 6px;
+}
+
+/* ===== 分割数のボタン ===== */
+.split-buttons {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.split-buttons button {
+  padding: 5px 0;
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.split-buttons button:hover {
+  background: var(--bg-hover);
+}
+
+.split-buttons button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+
+/* ===== 部品の見た目：上の指定を上書き ===== */
+body,
+input,
+select,
+button {
+  font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans CJK JP", "Segoe UI", sans-serif;
+}
+
+input,
+select,
+button,
+.palette-btn,
+.song-bar,
+.cmd-bar,
+.zoom-btn,
+.zoom-display,
+#error-panel,
+#custom-context-menu,
+.submenu,
+.toast-message {
+  border-radius: var(--radius);
+}
+
+button.btn-ghost {
+  border-color: var(--border-strong);
+  font-weight: 500;
+}
+
+/* 青い塗りは「再生」だけ */
+button.btn-success,
+#previewStartButton {
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent-border);
+}
+
+button.btn-success:hover,
+#previewStartButton:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+button.btn-secondary {
+  border: 1px solid var(--border-strong);
+}
+
+input[type="range"] {
+  height: 4px;
+  border: none;
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  width: 10px;
+  height: 16px;
+  border: 1px solid var(--bg-base);
+  border-radius: 2px;
+  background: var(--text-secondary);
+  box-shadow: none;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 10px;
+  height: 16px;
+  border: 1px solid var(--bg-base);
+  border-radius: 2px;
+  background: var(--text-secondary);
+}
+
+.toast-message {
+  border-color: var(--border-strong);
+}
+
+.menu-item:hover {
+  background: var(--accent-soft);
+}
+
+/* 左サイドバー */
+#sidebar-left {
+  width: 214px;
+  padding: 10px;
+}
+
+.palette-grid {
+  gap: 3px;
+}
+
+.palette-btn {
+  display: grid;
+  grid-template-columns: 44px 1fr 16px;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px 0 3px;
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.palette-btn.active {
+  border-color: var(--accent-border);
+  font-weight: 600;
+}
+
+.palette-icon {
+  width: 44px;
+  height: 24px;
+  display: block;
+  background: var(--bg-base);
+  border-radius: 2px;
+}
+
+.palette-kbd {
+  position: static;
+  transform: none;
+  padding: 0;
+  border: none;
+  font-size: 11px;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.split-buttons {
+  gap: 1px;
+  background: var(--border-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.split-buttons button {
+  padding: 6px 0;
+  background: var(--bg-elevated);
+  border: none;
+  border-radius: 0;
+}
+
+.split-buttons button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+/* 11 個なので、余る 1 マスを埋める */
+.split-buttons::after {
+  content: "";
+  background: var(--bg-surface);
+}
+
+/* ミニマップとズーム */
+#minimap-column {
+  border-color: var(--border-strong);
+  border-radius: 2px;
+}
+
+#zoom-controls {
+  background: none;
+  border: none;
+}
+
+.song-icon,
+.cmd-prompt,
+#zoomLabel {
+  color: var(--text-secondary);
+}
+
+/* 右サイドバー */
+#sidebar-right {
+  padding: 10px;
+}
+
+.side-section {
+  padding: 9px 0;
+}
+
+#play-controls {
+  border-bottom: none;
+  padding-bottom: 3px;
+}
+
+.preview-section {
+  padding-top: 3px;
+}
+
+.field input {
+  padding: 6px 8px;
+  font-size: 15px;
+}
+
+/* モーダル */
+#modal-settings-overlay,
+#modal-export-overlay,
+#modal-help-overlay,
+#modal-preview-start-overlay {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: none;
+}
+
+#modal-settings,
+#modal-export,
+#modal-help,
+#modal-preview-start {
+  padding: 14px;
+  border-color: var(--border-strong);
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+
+.modal-header h3,
+#modal-preview-start .modal-header h3,
+.preview-title {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.settings-group {
+  border-radius: var(--radius);
+}
+
+.export-info-list dd {
+  color: var(--text-primary);
+}
+
+/* 低い画面でもボタンに届くようにする */
+#modal-export {
+  max-height: 94vh;
+  overflow-y: auto;
+}
+
+#modal-export > * {
+  flex-shrink: 0;
+}
+
+/* 設定画面。どのタブも同じ大きさにし、切り替えても動かさない */
+#modal-settings {
+  width: 660px;
+  height: 572px;
+}
+
+.settings-tabs {
+  width: 116px;
+  gap: 2px;
+}
+
+.settings-tab,
+.settings-tab.active {
+  padding: 8px 10px;
+  border: none;
+  font-weight: 500;
+}
+
+.settings-tab:not(.active) {
+  background: none;
+}
+
+.settings-panels {
+  padding-right: 4px;
+}
+
+.settings-panel {
+  min-height: 100%;
+  gap: 0;
+}
+
+.settings-row {
+  min-height: 38px;
+  padding: 3px 0;
+  border: none;
+}
+
+.settings-label {
+  flex: 1;
+  width: auto;
+  font-weight: 500;
+}
+
+.settings-control {
+  flex: 0 0 276px;
+  gap: 0;
+}
+
+.settings-control > input {
+  width: 90px;
+}
+
+.settings-row-wide {
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.settings-footer {
+  margin-top: auto;
+  padding: 10px 0 0;
+}
+
+.stepper,
+.segmented {
+  gap: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.stepper button,
+.segmented button {
+  min-width: 40px;
+  padding: 6px 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.stepper > * + *,
+.segmented > * + * {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.stepper button + button,
+.segmented button + button,
+.stepper .step-value + button {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.segmented button:hover:not(.active),
+.step-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.segmented button.active {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+  color: var(--text-primary);
+}
+
+.step-value {
+  min-width: 0;
+  padding: 6px 0;
+  background: var(--bg-base);
+  border-radius: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* 低い画面 */
+@media (max-height: 620px) {
+  #sidebar-right .side-section {
+    padding: 5px 0;
+  }
+
+  #sidebar-right #play-controls {
+    padding-bottom: 3px;
+  }
+
+  #sidebar-right .preview-section {
+    padding-top: 3px;
+  }
+
+  #modal-settings {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .settings-row {
+    min-height: 33px;
+    padding: 1px 0;
+  }
+
+  .stepper button,
+  .segmented button,
+  .step-value {
+    padding: 4px 0;
+  }
+
+  .settings-footer {
+    padding-top: 6px;
+  }
 }

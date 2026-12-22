@@ -9,6 +9,7 @@ const SHORTCUTS = [
   { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'もう一度最初から' },
   { id: 'previewPause', group: '再生', keys: ['Space'], desc: 'プレビューの一時停止・再開' },
   { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール' },
+  { id: 'split', group: '編集', keys: [',', '.'], desc: '分割数を粗く / 細かく' },
   { id: 'escape', group: '編集', keys: ['Esc'], desc: 'ツールと選択を解除' },
   { id: 'undo', group: '編集', keys: ['Ctrl+Z'], desc: '元に戻す' },
   { id: 'redo', group: '編集', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], desc: 'やり直し' },
@@ -127,6 +128,9 @@ window.addEventListener('keydown', (e) => {
   } else if (!isPlaying && /^(Digit|Numpad)[1-7]$/.test(e.code)) {
     e.preventDefault();
     selectTool(TOOL_KEYS[Number(e.code.slice(-1)) - 1]);
+  } else if (!isPlaying && !e.shiftKey && (e.code === 'Comma' || e.code === 'Period')) {
+    e.preventDefault();
+    stepSplit(e.code === 'Comma' ? -1 : 1);
   }
 });
 

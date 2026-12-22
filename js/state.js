@@ -3,7 +3,7 @@
 let undoStack = [];
 let redoStack = [];
 let clipboardNotes = [];
-const MAX_HISTORY = 20;
+const MAX_HISTORY = 100;
 
 let cmdHistory = [];
 let cmdHistoryIndex = -1;
@@ -70,7 +70,7 @@ function showNotification(message, duration = 3000) {
   const closeBtn = document.createElement('button');
   closeBtn.className = 'toast-close-btn';
   closeBtn.type = 'button';
-  closeBtn.textContent = '×';
+  closeBtn.textContent = '✕';
 
   let removed = false;
   let timer;
@@ -153,7 +153,7 @@ function loadAutoSavedData() {
       if (data.meta) {
         if (data.meta.bpm) document.getElementById('bpmInput').value = data.meta.bpm;
         if (data.meta.offset !== undefined) document.getElementById('audioOffsetInput').value = data.meta.offset;
-        if (data.meta.split) document.getElementById('splitSelect').value = data.meta.split;
+        if (data.meta.split) setSplit(data.meta.split);
         if (data.meta.audioFileName) {
           loadedAudioFileName = data.meta.audioFileName;
           updateAudioNameDisplays(loadedAudioFileName);
@@ -292,6 +292,7 @@ function resetChart() {
   clipboardNotes = [];
   undoStack = [];
   redoStack = [];
+  pendingUndoSnapshot = null;
   chartMeta = createEmptyChartMeta();
 
   audioChangeSeq++;
@@ -303,7 +304,7 @@ function resetChart() {
   document.getElementById('jsonFileInput').value = '';
   document.getElementById('bpmInput').value = 120;
   document.getElementById('audioOffsetInput').value = 0;
-  document.getElementById('splitSelect').value = '4';
+  setSplit(4);
   updateAudioNameDisplays("");
 
   try {
