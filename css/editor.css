@@ -417,8 +417,8 @@ input[type="file"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent);
-  border: none;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
   border-radius: 5px;
   color: var(--text-primary);
   font-weight: bold;
@@ -428,7 +428,7 @@ input[type="file"] {
 }
 
 .zoom-btn:hover {
-  background: var(--accent-hover);
+  background: var(--bg-hover);
 }
 
 .zoom-display {
@@ -1087,6 +1087,24 @@ button.btn-preview:hover {
   flex: 1;
 }
 
+.preview-bar-number {
+  min-width: 64px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.preview-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 一時停止中はゲームの画面を暗くする */
+#preview-overlay.paused .preview-stage {
+  filter: brightness(0.5);
+}
+
 .preview-bar-buttons {
   display: flex;
   gap: 8px;
@@ -1310,6 +1328,11 @@ button.btn-ghost {
   border-color: var(--border-subtle);
 }
 
+button.btn-ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 button.btn-ghost:hover {
   background: var(--bg-hover);
 }
@@ -1333,28 +1356,14 @@ button.btn-wide {
   padding: 6px 0;
 }
 
-.side-footer {
+/* 一番上の設定・ヘルプ。読込・保存・出力と同じ見た目 */
+.side-top-actions {
   flex-shrink: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-button.btn-footer {
-  flex: 1;
-  padding: 4px 0;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button.btn-footer:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .chart-basic {

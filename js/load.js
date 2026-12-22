@@ -340,6 +340,7 @@ function checkErrors() {
   const hasErrors = errorListObjects.length > 0;
   document.getElementById('error-panel').classList.toggle('has-errors', hasErrors);
   document.getElementById('error-mark').textContent = hasErrors ? '⚠' : '✓';
+  document.getElementById('btnPreview').disabled = hasErrors; // エラーがあるとプレビューできない
   document.getElementById('error-panel').title = hasErrors ? '項目を押すとその位置へ移動' : 'エラーなし';
   if (hasErrors) {
     errorListObjects.forEach(err => {

@@ -672,7 +672,6 @@ function ctxMenuAction(type) {
       if (!mid) return;
       if (mid.noJudge) delete mid.noJudge;
       else mid.noJudge = true;
-      showNotification(mid.noJudge ? '中間ノーツを判定なしにしました' : '中間ノーツを判定ありにしました');
     });
   } else if (type === 'selectAll') {
     const newSelected = [];

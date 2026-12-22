@@ -7,6 +7,7 @@ const SHORTCUTS = [
   { id: 'restart', group: '再生', keys: ['Shift+Space'], desc: '最初から再生' },
   { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる' },
   { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'もう一度最初から' },
+  { id: 'previewPause', group: '再生', keys: ['Space'], desc: 'プレビューの一時停止・再開' },
   { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール' },
   { id: 'escape', group: '編集', keys: ['Esc'], desc: 'ツールと選択を解除' },
   { id: 'undo', group: '編集', keys: ['Ctrl+Z'], desc: '元に戻す' },

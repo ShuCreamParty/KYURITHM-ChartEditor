@@ -6,16 +6,17 @@
 //     "loaderUrl", "dataUrl", "frameworkUrl", "codeUrl": preview/ から見た Unity のファイルの場所 }
 //
 // ゲームとのやりとり。変えたらゲーム側の PreviewBridge も直す
-//   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ ('PreviewBridge', 'StopPreview', '')
+//   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ 'StopPreview' ／ 'PausePreview' ／ 'ResumePreview'。JSON 以外は ''
 //     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, audioName: 楽曲のファイル名で、拡張子から音源の種類を決める,
 //              startTick, leadInTicks, settings: settings.js の getPreviewGameSettings }
+//     曲と小節線は startTick の leadInTicks 手前から流れ、ノーツは startTick より後ろだけ出る
 //   ゲーム → エディタ: window.kyurithmPreview.onEvent(type, json)
 //     ready: 指示を受け付けられる ／ position: { tick } いまの位置 ／ ended: 曲が終わった
 
 const PREVIEW_BASE = 'preview/';
 const PREVIEW_CHART_FORMAT = 1; // 譜面形式の版。譜面の形をゲームと一緒に変えたら上げる。manifest の chartFormat と比べる
 const PREVIEW_LOADED_KEY = 'kyurithm_preview_loaded_version'; // 読み込み済みのゲームの版。初回と更新後だけ案内を出す
-const PREVIEW_LEAD_IN_TICKS = BASE_TICKS * 2; // 開始位置の2小節手前から始める
+const PREVIEW_LEAD_IN_TICKS = BASE_TICKS * 2; // 開始位置の2小節手前から曲を流す
 
 let previewManifest = null;     // 読めた manifest。なければ null
 let previewManifestError = '';  // manifest が読めなかった理由。画面に出す
@@ -27,6 +28,7 @@ let lastPreviewRequest = null;  // 「もう一度」用
 let previewAudioUrl = null;
 let previewLastTick = null;     // ゲームから届いたいまの位置。閉じたらエディタをここへ動かす
 let previewOpen = false;
+let previewPaused = false;
 
 function isPreviewOpen() {
   return previewOpen;
@@ -127,12 +129,17 @@ function buildPreviewRequest() {
   };
 }
 
+function previewModeText() {
+  return previewSettings.mode === 'play' ? `テストプレイ　${keyBindingSummary()}` : 'オート';
+}
+
 async function startPreview() {
   const request = buildPreviewRequest();
   lastPreviewRequest = request;
   previewLastTick = null;
+  setPreviewPaused(false);
   showPreviewOverlay();
-  setPreviewStatus(previewSettings.mode === 'play' ? `テストプレイ　${keyBindingSummary()}` : 'オート');
+  setPreviewStatus(previewModeText());
   try {
     await ensureUnity();
   } catch (err) {
@@ -146,7 +153,28 @@ async function startPreview() {
 function restartPreview() {
   if (!lastPreviewRequest) return;
   previewLastTick = null;
+  setPreviewPaused(false);
+  setPreviewStatus(previewModeText());
   sendPreviewRequest(lastPreviewRequest);
+}
+
+// 一時停止と再開。ゲームはシーンを読み直すと動き出すので、始め直すときは止めていない状態に戻す
+function togglePreviewPause() {
+  if (!unityInstance || !unityReady || !lastPreviewRequest) return;
+  setPreviewPaused(!previewPaused);
+  unityInstance.SendMessage('PreviewBridge', previewPaused ? 'PausePreview' : 'ResumePreview', '');
+}
+
+function setPreviewPaused(paused) {
+  previewPaused = paused;
+  document.getElementById('previewPauseButton').textContent = paused ? '再開' : '一時停止';
+  document.getElementById('preview-overlay').classList.toggle('paused', paused);
+}
+
+// テストプレイで Space をレーンに割り当てているときは、Space で止めない
+function isPreviewPauseKey(e) {
+  if (e.code !== 'Space' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+  return !(previewSettings.mode === 'play' && currentKeyCodes().includes('Space'));
 }
 
 function sendPreviewRequest(request) {
@@ -166,7 +194,13 @@ function closePreview() {
   pendingPreviewRequest = null;
   previewOpen = false;
   document.getElementById('preview-overlay').classList.remove('open');
-  if (previewLastTick !== null) jumpToTick(Math.max(0, previewLastTick)); // ゲームで止めた位置へ
+  if (previewLastTick !== null) jumpToTick(clampToAudioEnd(Math.max(0, previewLastTick))); // ゲームで止めた位置へ
+}
+
+// 曲の終わりより先へは戻さない
+function clampToAudioEnd(tick) {
+  if (!audioBuffer) return tick;
+  return Math.min(tick, timeToTick(Math.max(0, getAudioDuration() - audioOffset)));
 }
 
 // ===== ゲームの読み込み =====
@@ -225,6 +259,7 @@ window.kyurithmPreview = {
       }
     } else if (type === 'position') {
       previewLastTick = data.tick;
+      setPreviewBarNumber(data.tick);
     } else if (type === 'ended') {
       setPreviewStatus('曲が終わりました。Shift+R でもう一度、Esc で戻る');
     }
@@ -235,12 +270,21 @@ window.kyurithmPreview = {
 function showPreviewOverlay() {
   previewOpen = true;
   hidePreviewMessage();
+  setPreviewBarNumber(null);
   document.getElementById('preview-overlay').classList.add('open');
   document.getElementById('previewCanvas').focus();
 }
 
 function setPreviewStatus(text) {
   document.getElementById('previewStatus').textContent = text;
+}
+
+// いま判定線にある小節。曲頭より手前は 0, -1, … と数える
+function setPreviewBarNumber(tick) {
+  const el = document.getElementById('previewBarNumber');
+  if (typeof tick !== 'number') { el.textContent = ''; return; }
+  const bar = tick < 0 ? Math.floor(tick / BASE_TICKS) + 1 : getBarAtTick(tick).number;
+  el.textContent = `小節 ${bar}`;
 }
 
 function setPreviewLoading(progress) {
@@ -271,4 +315,5 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closePreview();
   // 16 分割では R がレーンのキーなので、Shift+R だけでやり直す
   else if (isPreviewRetryKey(e) && !e.repeat) restartPreview();
+  else if (isPreviewPauseKey(e) && !e.repeat) { e.preventDefault(); togglePreviewPause(); }
 });

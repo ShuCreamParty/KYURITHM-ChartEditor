@@ -84,6 +84,11 @@
 
   <!-- 右サイドバー -->
   <div id="sidebar-right">
+    <div class="side-top-actions">
+      <button type="button" class="btn-ghost" onclick="openSettingsModal()">⚙ 設定</button>
+      <button type="button" class="btn-ghost" onclick="openHelpModal()">? ヘルプ</button>
+    </div>
+
     <section class="side-section">
       <div class="side-label">楽曲</div>
       <div class="song-bar">
@@ -159,10 +164,6 @@
       </div>
     </section>
 
-    <div class="side-footer">
-      <button type="button" class="btn-footer" onclick="openSettingsModal()">⚙ 設定</button>
-      <button type="button" class="btn-footer" onclick="openHelpModal()">? ヘルプ</button>
-    </div>
   </div>
 
   <!-- 右クリックメニュー -->
@@ -241,7 +242,7 @@
     <div id="modal-preview-start">
       <div class="modal-header">
         <h3>プレビュー</h3>
-        <button class="expand-btn" onclick="closePreviewStart()">✖</button>
+        <button class="expand-btn" onclick="closePreviewStart()">✕</button>
       </div>
       <div id="previewLoadNotice" class="preview-load-notice"></div>
       <div id="previewPopupSettings" class="preview-settings-list"></div>
@@ -259,8 +260,11 @@
   <div id="preview-overlay">
     <div class="preview-bar">
       <span class="preview-title">プレビュー</span>
+      <span id="previewBarNumber" class="preview-bar-number"></span>
       <span id="previewStatus" class="preview-status"></span>
+      <span class="preview-hint">フルスクリーン推奨</span>
       <div class="preview-bar-buttons">
+        <button type="button" class="btn-secondary" id="previewPauseButton" onclick="togglePreviewPause()" title="一時停止・再開（Space）">一時停止</button>
         <button type="button" class="btn-secondary" onclick="restartPreview()" title="もう一度最初から（Shift+R）">もう一度</button>
         <button type="button" class="btn-danger" onclick="closePreview()" title="エディタに戻る（Esc）">閉じる</button>
       </div>
@@ -297,7 +301,7 @@
     <div id="modal-export">
       <div class="modal-header">
         <h3>譜面情報の確認・出力</h3>
-        <button class="expand-btn" onclick="closeExportModal()">✖</button>
+        <button class="expand-btn" onclick="closeExportModal()">✕</button>
       </div>
       <fieldset class="settings-group">
         <legend>楽曲情報</legend>
