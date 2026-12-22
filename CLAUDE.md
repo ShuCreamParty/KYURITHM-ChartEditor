@@ -25,7 +25,7 @@
   - 左下のコマンド欄でコマンドを打てる（`/` か Ctrl+K で入力へ、Esc で戻る）。コマンドを足したら `console.js` の `COMMAND_DEFS`（候補とヘルプの一覧のもと）と `executeSingleCommand` の両方に足す。昔の名前は `aliases` に残して互換を保つ
   - ショートカットは `shortcuts.js` の `SHORTCUTS` に書く（ヘルプ・ボタンのツールチップ・パレットのキー表示はここから作る）。キーの処理を足すときは、エディタのキー操作を止める判定 `isEditorKeyBlocked()` を通す
   - 譜面の書き出しは `exportData`
-- `.github/workflows/pages.yml`: `index.html` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する
+- `.github/workflows/pages.yml`: `index.html`・`css/`・`js/` と、最新の Release に付いた `preview.zip`（ゲームの WebGL 版。公開時に `preview/` に展開する）を合わせて GitHub Pages に公開する。サイトのファイルやフォルダを増やしたら、ここでコピーするものにも足す
 - 見た目の決まり: 色は `css/editor.css` 先頭の変数（`--bg-*` `--text-*` `--accent` `--danger` など）だけを使う。差し色は青 1 色。ノーツの色（`NOTE_COLORS` とパレット左端の色バー）はゲームに合わせた別物なので変数にしない
 - 画面に説明文を常に出さない。補足はツールチップ（`data-tooltip`。設定では「?」）に入れる。`tooltip.js` が出す（「?」と項目名はすぐ、ほかは少し待ってから）。ツールチップは、ショートカットのキーやアイコンだけのボタンなど、見て分からないものにだけ付ける（ラベルで分かるボタンには付けない）
 - 右サイドバーはスクロールさせない（どの高さでも収まるように。低い画面では見出しを隠して詰める。エラーが多いときはエラー欄の中だけスクロール）
