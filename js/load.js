@@ -5,18 +5,29 @@ function resizeCanvas() {
   const container = document.getElementById('editor-container');
   const uiCol = document.getElementById('editor-ui-column');
 
-  canvas.width = container.clientWidth - uiCol.clientWidth;
-  canvas.height = container.clientHeight;
+  viewWidth = container.clientWidth - uiCol.offsetWidth;
+  viewHeight = container.clientHeight;
+  fitCanvas(canvas, ctx, viewWidth, viewHeight);
+  canvas.style.width = `${viewWidth}px`;
 
   const minimapCol = document.getElementById('minimap-column');
-  minimapCanvas.width = minimapCol.clientWidth;
-  minimapCanvas.height = minimapCol.clientHeight;
+  minimapWidth = minimapCol.clientWidth;
+  minimapHeight = minimapCol.clientHeight;
+  fitCanvas(minimapCanvas, mCtx, minimapWidth, minimapHeight);
 
   if (!redStripePattern) initRedPattern();
   closeSettingsModal();
   draw();
 }
 window.addEventListener('resize', resizeCanvas);
+
+// 高解像度の画面でもぼやけないよう、画面の倍率の分だけ細かく描く。描く側は表示上の px のまま使える
+function fitCanvas(target, context, width, height) {
+  const ratio = window.devicePixelRatio || 1;
+  target.width = Math.max(1, Math.round(width * ratio));
+  target.height = Math.max(1, Math.round(height * ratio));
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
 
 function selectTool(type) {
   document.querySelectorAll('.palette-btn').forEach(btn => btn.classList.remove('active'));
@@ -86,6 +97,7 @@ async function loadAudio(e) {
     audioSourceBlob = file;
     loadedAudioFileName = file.name;
     updateAudioNameDisplays(loadedAudioFileName);
+    markChartChanged();
     triggerAutoSave();
     draw();
     showNotification(`楽曲を読み込みました: ${file.name}`);
@@ -171,6 +183,7 @@ function loadJsonData(e) {
           }
         }
         applyChartMeta(data.meta);
+        clearLoop(); // 前の譜面の範囲は使えない
 
         invalidateBpmCache();
         updateAudioConfig();
@@ -267,119 +280,107 @@ function getSlideStateAtTick(slideNote, tick) {
 }
 
 // ===== エラーチェック =====
+// 譜面・楽曲・オフセットが変わったときだけ調べ直す。変えた所で markChartChanged を呼び、次の draw で調べる
+let chartChanged = true;
+
+function markChartChanged() {
+  chartChanged = true;
+}
+
+// ノーツの頭の位置。スライドは始点
+function getNoteHead(n) {
+  return n.type === 'slide'
+    ? { lane: n.startLane, width: n.startWidth, tick: n.startTick }
+    : { lane: n.lane, width: n.width, tick: n.tick };
+}
+
+// 2 つが同じ位置に重なってエラーになるか。置くときの重なり防止（placeNote）にも使う
+function notesConflict(a, b) {
+  if (isLineNote(a) || isLineNote(b)) return a.type === b.type && a.tick === b.tick;
+  if (a.startNoJudge || b.startNoJudge) return false; // 始点をなくしたスライドは、始点の位置にノーツを置ける
+  if (isBranchStartConnect(a) || isBranchStartConnect(b)) return false; // 分岐の接続点から始まるスライドの始点は親の点なので見ない
+  if ((a.type === 'hold') !== (b.type === 'hold')) return false;
+  const p = getNoteHead(a), q = getNoteHead(b);
+  return p.tick === q.tick && p.lane < q.lane + q.width && q.lane < p.lane + p.width;
+}
+
+// 結果は errorListObjects（一覧とミニマップ）と overlapErrorRects（譜面上の赤い印。レーンと tick）に入れる
 function checkErrors() {
   overlapErrorRects = [];
   errorListObjects = [];
 
-  const errorListEl = document.getElementById('error-list');
-  const errorCountEl = document.getElementById('error-count');
-  errorListEl.innerHTML = '';
-
-  const totalBars = getTotalChartBars();
-  const mainTotalTicks = totalBars * BASE_TICKS;
-  const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
-  const laneWidth = laneAreaWidth / TOTAL_LANES;
-
-  const maxAudioTick = audioBuffer
+  const endTick = getTotalChartBars() * BASE_TICKS;
+  const audioEndTick = audioBuffer
     ? timeToTick(Math.max(0, getAudioDuration() - audioOffset))
     : Infinity;
+  const addError = (reason, tick, lane = 0, width = TOTAL_LANES) => {
+    errorListObjects.push({ reason, tick });
+    overlapErrorRects.push({ lane, width, tick });
+  };
 
-  const effHeight = getEffectiveBarHeight();
-
+  const notesByTick = new Map(); // 同じ時刻のものだけ比べる
   notes.forEach(n => {
-    const minT = (n.type === 'slide') ? n.startTick : n.tick;
-    const maxT = (n.type === 'slide') ? n.endTick : n.tick;
-
-    if (minT < HEAD_TICKS || maxT > mainTotalTicks) {
-      errorListObjects.push({ reason: '小節外にノーツが存在', tick: minT });
-      const x = LANE_OFFSET_X + (n.lane !== undefined ? n.lane : n.startLane) * laneWidth;
-      const w = (n.width !== undefined ? n.width : n.startWidth) * laneWidth;
-      const y = canvas.height - ((minT / BASE_TICKS) * effHeight - scrollY);
-      overlapErrorRects.push({ x, y: y - 6, w, h: 12 });
-    }
-
-    if (maxT > maxAudioTick) {
-      errorListObjects.push({ reason: '楽曲の演奏時間を超えてノーツが存在', tick: minT });
-      const x = LANE_OFFSET_X + (n.lane !== undefined ? n.lane : n.startLane) * laneWidth;
-      const w = (n.width !== undefined ? n.width : n.startWidth) * laneWidth;
-      const y = canvas.height - ((minT / BASE_TICKS) * effHeight - scrollY);
-      overlapErrorRects.push({ x, y: y - 6, w, h: 12 });
-    }
+    const head = getNoteHead(n);
+    const maxTick = n.type === 'slide' ? n.endTick : n.tick;
+    if (head.tick < HEAD_TICKS || maxTick > endTick) addError('小節外にノーツが存在', head.tick, head.lane, head.width);
+    if (maxTick > audioEndTick) addError('楽曲の演奏時間を超えてノーツが存在', head.tick, head.lane, head.width);
 
     if (n.type === 'slide' && n.intermediates) {
-      const allTicks = [n.startTick, ...n.intermediates.map(m => m.tick), n.endTick];
-      const hasDup = allTicks.some((val, idx) => allTicks.indexOf(val) !== idx);
-      if (hasDup) {
-        errorListObjects.push({ reason: '中間ノーツが同じ小節線上に重複', tick: n.startTick });
-      }
+      const ticks = [n.startTick, ...n.intermediates.map(m => m.tick), n.endTick];
+      const duplicated = ticks.find((t, i) => ticks.indexOf(t) !== i);
+      if (duplicated !== undefined) errorListObjects.push({ reason: '中間ノーツが同じ位置に重複', tick: duplicated });
     }
+
+    if (!notesByTick.has(head.tick)) notesByTick.set(head.tick, []);
+    notesByTick.get(head.tick).push(n);
   });
 
-  for (let i = 0; i < notes.length; i++) {
-    for (let j = i + 1; j < notes.length; j++) {
-      const a = notes[i], b = notes[j];
-
-      if (isLineNote(a) || isLineNote(b)) continue;
-      if (a.startNoJudge || b.startNoJudge) continue; // 始点をなくしたスライドは、始点の位置にノーツを置ける
-      if (isBranchStartConnect(a) || isBranchStartConnect(b)) continue; // 分岐の接続点から始まるスライドの始点は親の点なので見ない
-      if ((a.type === 'hold' && b.type !== 'hold') || (b.type === 'hold' && a.type !== 'hold')) continue;
-
-      const tickA = a.tick !== undefined ? a.tick : a.startTick;
-      const tickB = b.tick !== undefined ? b.tick : b.startTick;
-      const laneA = a.lane !== undefined ? a.lane : a.startLane;
-      const laneB = b.lane !== undefined ? b.lane : b.startLane;
-      const wA = a.width !== undefined ? a.width : a.startWidth;
-      const wB = b.width !== undefined ? b.width : b.startWidth;
-
-      if (tickA === tickB) {
-        const overlapL = Math.max(laneA, laneB);
-        const overlapR = Math.min(laneA + wA, laneB + wB);
-
-        if (overlapL < overlapR) {
-          const ox = LANE_OFFSET_X + overlapL * laneWidth;
-          const ow = (overlapR - overlapL) * laneWidth;
-          const oy = canvas.height - ((tickA / BASE_TICKS) * effHeight - scrollY);
-
-          overlapErrorRects.push({ x: ox, y: oy - 6, w: ow, h: 12 });
-          errorListObjects.push({ reason: '同一小節線上で重複あり', tick: tickA });
+  notesByTick.forEach((list, tick) => {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        if (!notesConflict(a, b)) continue;
+        if (isLineNote(a)) {
+          addError(a.type === 'bpm' ? 'BPM変更線が重複' : '拍子変更線が重複', tick);
+          continue;
         }
+        const p = getNoteHead(a), q = getNoteHead(b);
+        const left = Math.max(p.lane, q.lane);
+        addError('ノーツが重複', tick, left, Math.min(p.lane + p.width, q.lane + q.width) - left);
       }
     }
-  }
-
-  const bpmTicks = new Set();
-  notes.filter(n => n.type === 'bpm').forEach(n => {
-    if (bpmTicks.has(n.tick)) {
-      errorListObjects.push({ reason: 'BPM変更線が同じ位置に重複', tick: n.tick });
-      const y = canvas.height - ((n.tick / BASE_TICKS) * effHeight - scrollY);
-      overlapErrorRects.push({ x: LANE_OFFSET_X, y: y - 6, w: laneAreaWidth, h: 12 });
-    }
-    bpmTicks.add(n.tick);
   });
 
-  const signatureTicks = new Set();
-  notes.filter(n => n.type === 'signature').forEach(n => {
-    if (signatureTicks.has(n.tick)) {
-      errorListObjects.push({ reason: '拍子変更線が同じ位置に重複', tick: n.tick });
-      const y = canvas.height - ((n.tick / BASE_TICKS) * effHeight - scrollY);
-      overlapErrorRects.push({ x: LANE_OFFSET_X, y: y - 6, w: laneAreaWidth, h: 12 });
-    }
-    signatureTicks.add(n.tick);
-  });
+  errorListObjects.sort((a, b) => a.tick - b.tick);
+  renderErrorPanel();
+}
 
-  errorCountEl.innerText = errorListObjects.length;
+const MAX_ERROR_ITEMS = 100; // 一覧に出す数。まとめて重ねたときに画面が止まらないようにする
+
+function renderErrorPanel() {
+  const listEl = document.getElementById('error-list');
+  listEl.innerHTML = '';
+  document.getElementById('error-count').innerText = errorListObjects.length;
   // 1 件以上のときだけ赤くして一覧を出す
   const hasErrors = errorListObjects.length > 0;
   document.getElementById('error-panel').classList.toggle('has-errors', hasErrors);
   document.getElementById('error-mark').textContent = hasErrors ? '⚠' : '✓';
   document.getElementById('btnPreview').disabled = hasErrors; // エラーがあるとプレビューできない
   document.getElementById('error-panel').title = hasErrors ? '項目を押すとその位置へ移動' : 'エラーなし';
-  if (hasErrors) {
-    errorListObjects.forEach(err => {
-      const li = document.createElement('li');
-      li.innerText = err.reason;
-      li.onclick = () => jumpToTick(err.tick);
-      errorListEl.appendChild(li);
-    });
+
+  errorListObjects.slice(0, MAX_ERROR_ITEMS).forEach(err => {
+    const li = document.createElement('li');
+    const position = document.createElement('span');
+    position.className = 'error-position';
+    position.textContent = formatBarBeat(err.tick);
+    li.append(position, err.reason);
+    li.onclick = () => jumpToTick(err.tick);
+    listEl.appendChild(li);
+  });
+  if (errorListObjects.length > MAX_ERROR_ITEMS) {
+    const li = document.createElement('li');
+    li.className = 'error-more';
+    li.textContent = `ほか ${errorListObjects.length - MAX_ERROR_ITEMS} 件`;
+    listEl.appendChild(li);
   }
 }

@@ -156,7 +156,9 @@ function switchHtml(on, onclick) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && document.getElementById('modal-settings-overlay').style.display === 'flex') closeSettingsModal();
+  if (e.key !== 'Escape' || e.isComposing) return; // 変換の取り消しでは閉じない
+  if (isOverlayOpen('modal-settings-overlay')) closeSettingsModal();
+  else if (isExportModalOpen()) closeExportModal();
 });
 
 // ===== テストプレイのキー割り当て =====

@@ -1,7 +1,7 @@
 // パレットからのドラッグ＆ドロップと、ノーツを左サイドバーへ捨てる操作
 
 // ===== パレットからのドラッグ =====
-// ドラッグ中にカーソルに付ける、置かれるノーツの見た目。譜面上と同じ太さで幅 4 レーン分
+// ドラッグ中にカーソルに付ける、置かれるノーツの見た目。譜面上と同じ太さで、次に置く幅
 const PALETTE_DRAG_STYLE = {
   tap: { color: NOTE_COLORS.tap, shape: 'note' },
   hold: { color: NOTE_COLORS.hold, shape: 'hold' },
@@ -11,7 +11,6 @@ const PALETTE_DRAG_STYLE = {
   bpm: { color: '#f97316', shape: 'line' },
   signature: { color: SIGNATURE_LINE_COLOR, shape: 'line' },
 };
-const PALETTE_DRAG_LANES = 4; // drop で置く width と合わせる
 
 // 画面に表示されている 1 レーンの幅(px)
 function getDisplayedLaneWidth() {
@@ -22,7 +21,7 @@ function getDisplayedLaneWidth() {
 function createDragImage(type) {
   const style = PALETTE_DRAG_STYLE[type] || PALETTE_DRAG_STYLE.tap;
   const laneWidth = getDisplayedLaneWidth();
-  const W = Math.max(8, Math.round(laneWidth * PALETTE_DRAG_LANES));
+  const W = Math.max(8, Math.round(laneWidth * noteWidth));
   const noteH = style.shape === 'hold' ? NOTE_STYLE.thickness * NOTE_STYLE.holdRatio : NOTE_STYLE.thickness;
   const H = Math.max(8, Math.ceil(noteH) + 2);
   const dpr = window.devicePixelRatio || 1;
@@ -126,91 +125,7 @@ container.addEventListener('drop', (e) => {
   if (!type) return;
 
   const { lane, tick } = getGridPos(e);
-  const width = 4;
-  const split = parseInt(document.getElementById('splitSelect').value);
-  const minSpan = (BASE_TICKS / split);
-
-  saveState();
-
-  if (type === 'mid' || type === 'mid_nojudge') {
-    const targetSlide = findSlideForMid(lane, tick);
-    if (targetSlide) {
-      const invalidTicks = [targetSlide.startTick, targetSlide.endTick, ...(targetSlide.intermediates || []).map(m => m.tick)];
-      if (!invalidTicks.includes(tick)) {
-        if (!targetSlide.intermediates) targetSlide.intermediates = [];
-        if (!targetSlide.sectionCurves) targetSlide.sectionCurves = [];
-
-        const currentNodes = [
-          { tick: targetSlide.startTick },
-          ...targetSlide.intermediates,
-          { tick: targetSlide.endTick }
-        ].sort((a, b) => a.tick - b.tick);
-        const currentSectionCount = currentNodes.length - 1;
-        while (targetSlide.sectionCurves.length < currentSectionCount) {
-          targetSlide.sectionCurves.push('linear');
-        }
-        targetSlide.sectionCurves.length = currentSectionCount;
-
-        let insertSectionIdx = 0;
-        for (let i = 0; i < currentNodes.length - 1; i++) {
-          if (tick > currentNodes[i].tick && tick < currentNodes[i + 1].tick) {
-            insertSectionIdx = i;
-            break;
-          }
-        }
-        const currentCurve = targetSlide.sectionCurves[insertSectionIdx] || 'linear';
-        targetSlide.sectionCurves.splice(insertSectionIdx, 0, currentCurve);
-
-        const newMid = { id: Date.now() + Math.random(), lane, width, tick };
-        if (type === 'mid_nojudge') newMid.noJudge = true; // 判定・音・ノーツ数なしの中間
-        targetSlide.intermediates.push(newMid);
-        targetSlide.intermediates.sort((a, b) => a.tick - b.tick);
-        selectedInfoList = [{ note: targetSlide, mode: 'part', part: 'mid', midId: newMid.id }];
-        draw();
-      } else {
-        selectedInfoList = [];
-      }
-    } else {
-      selectedInfoList = [];
-    }
-    return;
-  }
-
-  if (type === 'bpm') {
-    const newNote = { id: Date.now() + Math.random(), type: 'bpm', tick, bpm: getBpmAtTick(tick) };
-    notes.push(newNote);
-    invalidateBpmCache();
-    selectedInfoList = [{ note: newNote, mode: 'part', part: 'start' }];
-    draw();
-    return;
-  }
-
-  if (type === 'signature') {
-    const newNote = createSignatureNote(tick);
-    notes.push(newNote);
-    selectedInfoList = [{ note: newNote, mode: 'part', part: 'start' }];
-    draw();
-    return;
-  }
-
-  let newNote;
-  const clampedL = Math.max(0, Math.min(TOTAL_LANES - width, lane));
-  if (type === 'tap' || type === 'hold') {
-    newNote = { id: Date.now() + Math.random(), type, lane: clampedL, width, tick };
-  } else if (type === 'slide') {
-    newNote = {
-      id: Date.now() + Math.random(), type: 'slide',
-      startLane: clampedL, startWidth: width, startTick: tick,
-      endLane: clampedL, endWidth: width, endTick: tick + minSpan,
-      intermediates: [], sectionCurves: ['linear']
-    };
-  }
-
-  if (newNote) {
-    notes.push(newNote);
-    selectedInfoList = [{ note: newNote, mode: 'part', part: 'start' }];
-    draw();
-  }
+  placeNote(type, lane, tick);
 });
 
 // ===== 譜面上のノーツを左サイドバーへドラッグして捨てる =====

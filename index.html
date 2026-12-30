@@ -46,7 +46,15 @@
         <option value="32">32</option>
         <option value="48">48</option>
         <option value="64">64</option>
+        <option value="96">96</option>
+        <option value="128">128</option>
+        <option value="192">192</option>
+        <option value="256">256</option>
       </select>
+      <label class="note-width-row">
+        <span data-tooltip="次に置くノーツの幅。置いたり幅を変えたりすると引き継ぐ">ノーツ幅</span>
+        <input type="number" id="noteWidthInput" min="1" max="32" step="1" value="4" onchange="setNoteWidth(this.value)">
+      </label>
     </div>
 
     <div id="console-panel">
@@ -107,6 +115,7 @@
         <button type="button" class="btn-ghost" onclick="saveTempData()" data-shortcut="save" data-label="譜面をファイルに一時保存">保存</button>
         <button type="button" class="btn-ghost" onclick="exportData()" data-shortcut="export" data-label="ゲーム用に出力">出力</button>
       </div>
+      <div id="saveStatus" class="save-status"></div>
     </section>
 
     <section id="play-controls" class="side-section">
@@ -114,6 +123,18 @@
         <button id="btnPlayCurrent" class="btn-primary" onclick="playFromCurrent()" data-shortcut="play" data-label="現在位置から再生">再生</button>
         <button id="btnPlayStart" class="btn-ghost" onclick="playFromStart()" data-shortcut="restart" data-label="最初から再生">最初から</button>
         <button id="btnStop" class="btn-danger" onclick="stopPlay()" style="display: none;" data-shortcut="play" data-label="停止">停止</button>
+      </div>
+      <div class="play-option">
+        <span class="volume-label">速さ</span>
+        <div id="speedButtons" class="segmented"></div>
+      </div>
+      <div class="play-option">
+        <span class="volume-label">ループ</span>
+        <div class="segmented">
+          <button type="button" id="btnLoop" onclick="toggleLoop()">ループ</button>
+          <button type="button" onclick="setLoopPoint('start')" data-shortcut="loopStart" data-label="今の位置をループの始点にする">始点</button>
+          <button type="button" onclick="setLoopPoint('end')" data-shortcut="loopEnd" data-label="今の位置をループの終点にする">終点</button>
+        </div>
       </div>
     </section>
 
@@ -134,7 +155,7 @@
       </div>
     </section>
 
-    <section class="side-section">
+    <section id="volume-controls" class="side-section">
       <div class="volume-group">
         <div class="volume-row">
           <span class="volume-label">楽曲</span>
@@ -194,6 +215,13 @@
                 <div class="settings-control">
                   <button type="button" id="autoSaveToggle" class="switch" role="switch" aria-checked="true"
                     onclick="setAutoSave(!autoSaveEnabled)"><span class="switch-knob"></span></button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-label">停止で開始位置へ戻る<span class="tip" data-tooltip="再生を止めると、再生を始めた位置に戻る">?</span></div>
+                <div class="settings-control">
+                  <button type="button" id="returnOnStopToggle" class="switch" role="switch" aria-checked="false"
+                    onclick="setReturnOnStop(!returnOnStop)"><span class="switch-knob"></span></button>
                 </div>
               </div>
               <div class="settings-row">
@@ -300,7 +328,7 @@
     <div id="modal-export">
       <div class="modal-header">
         <h3>譜面情報の確認・出力</h3>
-        <button class="expand-btn" onclick="closeExportModal()">✕</button>
+        <button class="expand-btn" onclick="closeExportModal()" title="閉じる（Esc）">✕</button>
       </div>
       <fieldset class="settings-group">
         <legend>楽曲情報</legend>
@@ -356,6 +384,7 @@
   <script src="js/load.js"></script>
   <script src="js/render.js"></script>
   <script src="js/context-menu.js"></script>
+  <script src="js/note-edit.js"></script>
   <script src="js/mouse.js"></script>
   <script src="js/console.js"></script>
   <script src="js/command-bar.js"></script>

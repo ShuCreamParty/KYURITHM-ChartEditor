@@ -2,11 +2,14 @@
 
 // ===== 譜面 =====
 function draw() {
-  syncBranchNodes();
-  checkErrors();
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (chartChanged) {
+    chartChanged = false;
+    syncBranchNodes();
+    checkErrors();
+  }
+  ctx.clearRect(0, 0, viewWidth, viewHeight);
 
-  const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
+  const laneAreaWidth = viewWidth - (LANE_OFFSET_X * 2);
   const laneWidth = laneAreaWidth / TOTAL_LANES;
   const split = parseInt(document.getElementById('splitSelect').value);
   const totalBars = getTotalChartBars();
@@ -16,13 +19,13 @@ function draw() {
   for (let i = 0; i < TOTAL_LANES; i++) {
     const isSide = (i < 8 || i >= 24);
     ctx.fillStyle = isSide ? '#191a1e' : '#0e0f11';
-    ctx.fillRect(LANE_OFFSET_X + i * laneWidth, 0, laneWidth, canvas.height);
+    ctx.fillRect(LANE_OFFSET_X + i * laneWidth, 0, laneWidth, viewHeight);
 
     ctx.strokeStyle = (i % 4 === 0) ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.10)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(LANE_OFFSET_X + i * laneWidth, 0);
-    ctx.lineTo(LANE_OFFSET_X + i * laneWidth, canvas.height);
+    ctx.lineTo(LANE_OFFSET_X + i * laneWidth, viewHeight);
     ctx.stroke();
   }
 
@@ -31,21 +34,23 @@ function draw() {
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(LANE_OFFSET_X + 8 * laneWidth, 0);
-  ctx.lineTo(LANE_OFFSET_X + 8 * laneWidth, canvas.height);
+  ctx.lineTo(LANE_OFFSET_X + 8 * laneWidth, viewHeight);
   ctx.moveTo(LANE_OFFSET_X + 24 * laneWidth, 0);
-  ctx.lineTo(LANE_OFFSET_X + 24 * laneWidth, canvas.height);
+  ctx.lineTo(LANE_OFFSET_X + 24 * laneWidth, viewHeight);
   ctx.stroke();
 
   // 小節線と分割線。分割線はどの小節も頭から 4/4 の 1 小節÷分割数 の刻みで引く
-  const gridStep = BASE_TICKS / split;
-  const topTick = ((canvas.height + 10 + scrollY) / effHeight) * BASE_TICKS;
+  // 間隔が狭すぎると塗りつぶしに見えるので、1 本おきに間引く。置く位置は間引いても分割数のまま
+  let gridStep = BASE_TICKS / split;
+  while ((gridStep / BASE_TICKS) * effHeight < MIN_GRID_LINE_GAP) gridStep *= 2;
+  const topTick = ((viewHeight + 10 + scrollY) / effHeight) * BASE_TICKS;
   const bottomTick = ((scrollY - 10) / effHeight) * BASE_TICKS;
   forEachBar(Math.min(totalBars * BASE_TICKS, topTick), (barStart, barNumber, barLength, signature) => {
     if (barStart + barLength < bottomTick) return;
     const beatTicks = BASE_TICKS / signature.denominator;
     for (let tick = barStart; tick < barStart + barLength - 1e-6; tick += gridStep) {
-      const y = canvas.height - ((tick / BASE_TICKS) * effHeight - scrollY);
-      if (y < -10 || y > canvas.height + 10) continue;
+      const y = viewHeight - ((tick / BASE_TICKS) * effHeight - scrollY);
+      if (y < -10 || y > viewHeight + 10) continue;
 
       const isMainBar = (tick === barStart);
 
@@ -73,16 +78,16 @@ function draw() {
   // 楽曲の終わりより後を暗くする
   if (audioBuffer) {
     const audioEndTick = timeToTick(Math.max(0, getAudioDuration() - audioOffset));
-    const endY = canvas.height - ((audioEndTick / BASE_TICKS) * effHeight - scrollY);
+    const endY = viewHeight - ((audioEndTick / BASE_TICKS) * effHeight - scrollY);
 
-    if (endY >= 0 && endY <= canvas.height) {
+    if (endY >= 0 && endY <= viewHeight) {
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      ctx.fillRect(LANE_OFFSET_X, 0, laneAreaWidth, Math.min(canvas.height, endY));
+      ctx.fillRect(LANE_OFFSET_X, 0, laneAreaWidth, Math.min(viewHeight, endY));
       ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 5]);
-      for (let hatchY = 0; hatchY < Math.min(canvas.height, endY); hatchY += 10) {
+      for (let hatchY = 0; hatchY < Math.min(viewHeight, endY); hatchY += 10) {
         ctx.beginPath();
         ctx.moveTo(LANE_OFFSET_X, hatchY);
         ctx.lineTo(LANE_OFFSET_X + laneAreaWidth, hatchY);
@@ -91,7 +96,7 @@ function draw() {
       ctx.restore();
     }
 
-    if (endY >= 0 && endY <= canvas.height) {
+    if (endY >= 0 && endY <= viewHeight) {
       ctx.save();
       ctx.strokeStyle = '#ef4444';
       ctx.lineWidth = 2;
@@ -114,10 +119,12 @@ function draw() {
     }
   }
 
+  drawLoopRange(laneAreaWidth, effHeight);
+
   // BPM 変更線
   notes.filter(n => n.type === 'bpm').forEach(note => {
-    const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
-    if (y < -10 || y > canvas.height + 10) return;
+    const y = viewHeight - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+    if (y < -10 || y > viewHeight + 10) return;
 
     ctx.strokeStyle = '#f97316';
     ctx.lineWidth = 2.5;
@@ -141,8 +148,8 @@ function draw() {
 
   // 拍子変更線。文字は BPM 線と重ならないよう右端に出す
   notes.filter(n => n.type === 'signature').forEach(note => {
-    const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
-    if (y < -10 || y > canvas.height + 10) return;
+    const y = viewHeight - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+    if (y < -10 || y > viewHeight + 10) return;
 
     ctx.strokeStyle = SIGNATURE_LINE_COLOR;
     ctx.lineWidth = 2.5;
@@ -198,21 +205,31 @@ function draw() {
   }
 
   const renderOrder = ['slide', 'tap', 'hold'];
+  const selectionByNote = new Map(selectedInfoList.map(s => [s.note, s]));
+  // 画面に入るものだけ描く。太さと選択枠の分だけ広く取る
+  const visibleMargin = (20 / effHeight) * BASE_TICKS;
+  const visible = { slide: [], tap: [], hold: [] };
+  notes.forEach(n => {
+    if (!visible[n.type]) return;
+    const from = n.type === 'slide' ? n.startTick : n.tick;
+    const to = n.type === 'slide' ? n.endTick : n.tick;
+    if (to < bottomTick - visibleMargin || from > topTick + visibleMargin) return;
+    if (n.type === 'slide' && to <= from) return;
+    visible[n.type].push(n);
+  });
 
   ctx.save();
   renderOrder.forEach(type => {
-    notes.filter(n => n.type === type).forEach(note => {
-      if (note.type === 'slide' && note.endTick <= note.startTick) return;
-
-      const isSel = selectedInfoList.some(s => s.note === note);
-      const selItem = selectedInfoList.find(s => s.note === note);
+    visible[type].forEach(note => {
+      const selItem = selectionByNote.get(note);
+      const isSel = !!selItem;
       // キャンバスの外へ運んでいる間は、元の位置のノーツを薄くする
       ctx.globalAlpha = dragGhost && isSel ? 0.25 : 1;
 
       if (type === 'tap') {
         const x = LANE_OFFSET_X + note.lane * laneWidth;
         const w = note.width * laneWidth;
-        const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+        const y = viewHeight - ((note.tick / BASE_TICKS) * effHeight - scrollY);
         const h = NOTE_STYLE.thickness;
 
         drawNoteBody(x, y - h / 2, w, h, NOTE_COLORS.tap);
@@ -221,7 +238,7 @@ function draw() {
       else if (type === 'hold') {
         const x = LANE_OFFSET_X + note.lane * laneWidth;
         const w = note.width * laneWidth;
-        const y = canvas.height - ((note.tick / BASE_TICKS) * effHeight - scrollY);
+        const y = viewHeight - ((note.tick / BASE_TICKS) * effHeight - scrollY);
         const h = NOTE_STYLE.thickness * NOTE_STYLE.holdRatio;
 
         drawNoteBody(x, y - h / 2, w, h, NOTE_COLORS.hold);
@@ -242,9 +259,9 @@ function draw() {
         for (let i = 0; i < nodes.length - 1; i++) {
           const n0 = nodes[i], n1 = nodes[i + 1];
           const x0L = LANE_OFFSET_X + n0.lane * laneWidth;
-          const y0 = canvas.height - ((n0.tick / BASE_TICKS) * effHeight - scrollY);
+          const y0 = viewHeight - ((n0.tick / BASE_TICKS) * effHeight - scrollY);
           const x1L = LANE_OFFSET_X + n1.lane * laneWidth;
-          const y1 = canvas.height - ((n1.tick / BASE_TICKS) * effHeight - scrollY);
+          const y1 = viewHeight - ((n1.tick / BASE_TICKS) * effHeight - scrollY);
           const curveType = sectionCurves[i] || 'linear';
 
           if (i === 0) ctx.moveTo(x0L, y0);
@@ -263,9 +280,9 @@ function draw() {
         for (let i = nodes.length - 2; i >= 0; i--) {
           const n0 = nodes[i], n1 = nodes[i + 1];
           const x0R = LANE_OFFSET_X + (n0.lane + n0.width) * laneWidth;
-          const y0 = canvas.height - ((n0.tick / BASE_TICKS) * effHeight - scrollY);
+          const y0 = viewHeight - ((n0.tick / BASE_TICKS) * effHeight - scrollY);
           const x1R = LANE_OFFSET_X + (n1.lane + n1.width) * laneWidth;
-          const y1 = canvas.height - ((n1.tick / BASE_TICKS) * effHeight - scrollY);
+          const y1 = viewHeight - ((n1.tick / BASE_TICKS) * effHeight - scrollY);
           const curveType = sectionCurves[i] || 'linear';
 
           if (i === nodes.length - 2) ctx.lineTo(x1R, y1);
@@ -286,7 +303,7 @@ function draw() {
         nodes.forEach((nd, idx) => {
           const nx = LANE_OFFSET_X + nd.lane * laneWidth;
           const nw = nd.width * laneWidth;
-          const ny = canvas.height - ((nd.tick / BASE_TICKS) * effHeight - scrollY);
+          const ny = viewHeight - ((nd.tick / BASE_TICKS) * effHeight - scrollY);
           const isMid = idx > 0 && idx < nodes.length - 1;
 
           const isBranchConnectEnd =
@@ -320,27 +337,44 @@ function draw() {
             if (isMid && selItem.part === 'mid' && selItem.midId === nd.id) drawHandleUI(nx, ny - h / 2, nw, h);
           }
         });
-
-        if (isSel && selItem.mode === 'all') drawAllFrame(note);
       }
     });
   });
+
+  // スライド全体を選んだときの枠。分岐を含めた 1 つの枠にする
+  ctx.globalAlpha = dragGhost ? 0.25 : 1;
+  const framedRoots = new Set();
+  selectedInfoList.forEach(s => {
+    if (s.mode === 'all' && s.note.type === 'slide') framedRoots.add(s.note.parentId ? getRootNote(s.note) : s.note);
+  });
+  if (framedRoots.size > 0) {
+    const childrenOf = new Map();
+    notes.forEach(n => {
+      if (!n.parentId) return;
+      if (!childrenOf.has(n.parentId)) childrenOf.set(n.parentId, []);
+      childrenOf.get(n.parentId).push(n);
+    });
+    const treeOf = n => [n, ...(childrenOf.get(n.id) || []).flatMap(treeOf)];
+    framedRoots.forEach(root => drawAllFrame(treeOf(root)));
+  }
   ctx.restore();
 
   if (redStripePattern) {
     ctx.fillStyle = redStripePattern;
-    overlapErrorRects.forEach(rect => {
-      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    overlapErrorRects.forEach(r => {
+      const y = viewHeight - ((r.tick / BASE_TICKS) * effHeight - scrollY);
+      if (y < -10 || y > viewHeight + 10) return;
+      ctx.fillRect(LANE_OFFSET_X + r.lane * laneWidth, y - 6, r.width * laneWidth, 12);
     });
   }
 
   // 判定ライン
-  const judgeY = canvas.height - JUDGE_LINE_Y_OFFSET;
+  const judgeY = viewHeight - JUDGE_LINE_Y_OFFSET;
   ctx.strokeStyle = '#f43f5e';
   ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.moveTo(0, judgeY);
-  ctx.lineTo(canvas.width, judgeY);
+  ctx.lineTo(viewWidth, judgeY);
   ctx.stroke();
 
   ctx.fillStyle = '#f43f5e';
@@ -349,10 +383,7 @@ function draw() {
 
   // 範囲選択の枠
   if (selectionBox.active) {
-    const rx = Math.min(selectionBox.startX, selectionBox.currentX);
-    const ry = Math.min(selectionBox.startY, selectionBox.currentY);
-    const rw = Math.abs(selectionBox.currentX - selectionBox.startX);
-    const rh = Math.abs(selectionBox.currentY - selectionBox.startY);
+    const { x: rx, y: ry, w: rw, h: rh } = getSelectionRect();
 
     ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
     ctx.fillRect(rx, ry, rw, rh);
@@ -363,12 +394,12 @@ function draw() {
 
   // 上のレーン番号
   ctx.fillStyle = '#17181b';
-  ctx.fillRect(0, 0, canvas.width, HEADER_HEIGHT);
+  ctx.fillRect(0, 0, viewWidth, HEADER_HEIGHT);
   ctx.strokeStyle = '#2c2e33';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, HEADER_HEIGHT);
-  ctx.lineTo(canvas.width, HEADER_HEIGHT);
+  ctx.lineTo(viewWidth, HEADER_HEIGHT);
   ctx.stroke();
 
   ctx.fillStyle = '#9ca3af';
@@ -382,11 +413,29 @@ function draw() {
   drawMinimap();
 }
 
+// くり返し再生の範囲。左右の余白に帯、範囲の端に線を出す
+function drawLoopRange(laneAreaWidth, effHeight) {
+  if (!loopRange) return;
+  const top = viewHeight - ((loopRange.end / BASE_TICKS) * effHeight - scrollY);
+  const bottom = viewHeight - ((loopRange.start / BASE_TICKS) * effHeight - scrollY);
+  if (bottom < 0 || top > viewHeight) return;
+  ctx.save();
+  ctx.globalAlpha = loopEnabled ? 1 : 0.4;
+  ctx.fillStyle = 'rgba(76, 127, 200, 0.10)';
+  ctx.fillRect(LANE_OFFSET_X, top, laneAreaWidth, bottom - top);
+  ctx.fillStyle = LOOP_COLOR;
+  ctx.fillRect(LANE_OFFSET_X - 4, top, 3, bottom - top);
+  ctx.fillRect(LANE_OFFSET_X + laneAreaWidth + 1, top, 3, bottom - top);
+  ctx.fillRect(LANE_OFFSET_X, top - 1, laneAreaWidth, 2);
+  ctx.fillRect(LANE_OFFSET_X, bottom - 1, laneAreaWidth, 2);
+  ctx.restore();
+}
+
 // ===== ミニマップ =====
 function drawMinimap() {
-  mCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-  const mW = minimapCanvas.width;
-  const mH = minimapCanvas.height;
+  const mW = minimapWidth;
+  const mH = minimapHeight;
+  mCtx.clearRect(0, 0, mW, mH);
 
   mCtx.fillStyle = '#0e0f11';
   mCtx.fillRect(0, 0, mW, mH);
@@ -415,6 +464,22 @@ function drawMinimap() {
     else if (n.type === 'signature') mCtx.fillStyle = SIGNATURE_LINE_COLOR;
 
     mCtx.fillRect(nx, ny - nh, nw, Math.max(2, nh));
+  });
+
+  if (loopRange) {
+    const loopTop = mH - (loopRange.end / totalChartTicks) * mH;
+    mCtx.globalAlpha = loopEnabled ? 1 : 0.4;
+    mCtx.fillStyle = LOOP_COLOR;
+    mCtx.fillRect(0, loopTop, 2, Math.max(2, ((loopRange.end - loopRange.start) / totalChartTicks) * mH));
+    mCtx.globalAlpha = 1;
+  }
+
+  // エラーの位置。ノーツの赤と見分けられるよう、右端まで線を引いて印を付ける
+  mCtx.fillStyle = '#ff3b30';
+  errorListObjects.forEach(err => {
+    const y = mH - (err.tick / totalChartTicks) * mH;
+    mCtx.fillRect(0, y - 1, mW, 1);
+    mCtx.fillRect(mW - 7, y - 3, 7, 5);
   });
 
   const camBoxY = (1 - cameraRatio) * mH - 8;
@@ -476,14 +541,10 @@ function drawHandleUI(x, y, w, h) {
   ctx.beginPath(); ctx.arc(x + w + 2, cy, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 }
 
-function drawAllFrame(note) {
-  const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
+function drawAllFrame(tree) {
+  const laneAreaWidth = viewWidth - (LANE_OFFSET_X * 2);
   const laneWidth = laneAreaWidth / TOTAL_LANES;
 
-  const root = getRootNote(note);
-  const tree = getTreeNotes(root);
-
-  if (note !== tree[0]) return;
 
   let allNodes = [];
   tree.forEach(tn => {
@@ -509,8 +570,8 @@ function drawAllFrame(note) {
   const maxTick = Math.max(...allNodes.map(nd => nd.tick));
 
   const effHeight = getEffectiveBarHeight();
-  const sy = canvas.height - ((minTick / BASE_TICKS) * effHeight - scrollY);
-  const ey = canvas.height - ((maxTick / BASE_TICKS) * effHeight - scrollY);
+  const sy = viewHeight - ((minTick / BASE_TICKS) * effHeight - scrollY);
+  const ey = viewHeight - ((maxTick / BASE_TICKS) * effHeight - scrollY);
 
   const x = LANE_OFFSET_X + minL * laneWidth - 6;
   const w = (maxR - minL) * laneWidth + 12;

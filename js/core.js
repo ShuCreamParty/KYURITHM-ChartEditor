@@ -4,6 +4,9 @@ const canvas = document.getElementById('chartCanvas');
 const ctx = canvas.getContext('2d');
 const minimapCanvas = document.getElementById('minimapCanvas');
 const mCtx = minimapCanvas.getContext('2d');
+// 譜面とミニマップの表示上の大きさ(px)。実際の画素数は画面の倍率を掛けたもの。load.js の resizeCanvas が決める
+let viewWidth = 0, viewHeight = 0;
+let minimapWidth = 0, minimapHeight = 0;
 
 const TOTAL_LANES = 32;
 const BASE_TICKS = 1920;
@@ -12,7 +15,9 @@ const HEAD_TICKS = 0;
 const JUDGE_LINE_Y_OFFSET = 130;
 const HEADER_HEIGHT = 24;
 const LANE_OFFSET_X = 42;
+const MIN_GRID_LINE_GAP = 3; // 分割線どうしの最小の間隔(px)
 const FRAME_COLOR = '#38bdf8';
+const LOOP_COLOR = '#4c7fc8'; // くり返し再生の範囲
 const AUTOSAVE_KEY = 'kyurithm_editor_backup';
 const PREFS_KEY = 'kyurithm_editor_prefs';
 // 試験的機能を使うか。ブラウザごとに保存し、初期値は OFF

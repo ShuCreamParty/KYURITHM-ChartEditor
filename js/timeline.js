@@ -197,6 +197,13 @@ function getBarAtTick(tick) {
   return found;
 }
 
+// 例: 12小節 3拍目。拍は拍子の分母の音符で数える
+function formatBarBeat(tick) {
+  const bar = getBarAtTick(tick);
+  const beat = (tick - bar.start) / (BASE_TICKS / bar.denominator) + 1;
+  return `${bar.number}小節 ${Number(beat.toFixed(2))}拍目`;
+}
+
 // 小節の頭から step 刻みに合わせる。小節の長さが割り切れないときは次の小節の頭にも吸い付く
 function snapTick(rawTick, step) {
   const bar = getBarAtTick(Math.max(0, rawTick));

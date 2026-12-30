@@ -131,7 +131,7 @@ function buildPreviewRequest() {
     chart: buildChartData(),
     audioUrl: previewAudioUrl,
     audioName: loadedAudioFileName,
-    startTick: previewSettings.startFrom === 'start' ? 0 : Math.round(getCurrentJudgeTick()),
+    startTick: previewSettings.startFrom === 'start' ? 0 : Math.floor(getCurrentJudgeTick()),
     leadInTicks: PREVIEW_LEAD_IN_TICKS,
     settings: getPreviewGameSettings()
   };

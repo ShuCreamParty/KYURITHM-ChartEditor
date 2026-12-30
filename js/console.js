@@ -124,6 +124,7 @@ TAP + HOLD + SLIDE の始点・中間・一定間隔判定・終点
 ・拍子変更線が同じ位置に重複している`,
   TIME: `[時間の単位]
 ・1小節 = ${BASE_TICKS} tick、4分音符 = ${BASE_TICKS / 4} tick。小節の長さは拍子変更線で変わる
+・256 分割の 1 マスは ${BASE_TICKS / 256} tick。tick は小数になってもよい
 ・秒数 = tick / (BPM × 8)。BPM変更線ごとに区間を分けて計算する
 ・オフセット(ms)は楽曲の再生位置を前後にずらす
 ・ゲームではこの秒数を基準に、ノーツを一定の速さで流す`
@@ -178,6 +179,22 @@ function executePipelineCommands(pipelineRaw) {
   }
 }
 
+// 拍子変更を数えて、その小節へ移動する
+function goToBar(value) {
+  const number = Math.floor(value);
+  if (!Number.isFinite(value) || number < 1 || number > 9999) { logConsole('Error: 小節番号は 1〜9999 で指定してください。'); return; }
+  let target = 0;
+  forEachBar(Infinity, (start, n, length) => {
+    target = start + (value - number) * length;
+    return n < number;
+  });
+  jumpToTick(target);
+  logConsole(`${value} 小節目へ移動`);
+}
+
+// 選択中のノーツに効くコマンド。何も選んでいなければ譜面全体を変えてしまわないように止める
+const SELECTION_COMMANDS = ['SHIFT', 'WIDTH', 'MOVE', 'QUANTIZE', 'DUP', 'DUPLICATE', 'FLIP', 'MIRROR', 'FLIPV'];
+
 function executeSingleCommand(rawCmd) {
   if (isPlaying) {
     logConsole("Error: 再生中はコマンドを実行できません。停止してから実行してください。");
@@ -186,6 +203,11 @@ function executeSingleCommand(rawCmd) {
   logConsole(rawCmd);
   const tokens = rawCmd.split(/\s+/);
   const cmdUpper = tokens[0].toUpperCase();
+
+  if (SELECTION_COMMANDS.includes(cmdUpper) && selectedInfoList.length === 0) {
+    logConsole(`Error: ノーツを選んでから実行してください。全体に使うなら SELECT * | ${rawCmd}`);
+    return;
+  }
 
   if (cmdUpper === 'ZOOM' && tokens[1]) {
     let valStr = tokens[1].replace('%', '');
@@ -236,21 +258,8 @@ function executeSingleCommand(rawCmd) {
     const dL = parseInt(tokens[1]);
     if (isNaN(dL)) { logConsole("Error: SHIFT には有効な整数値を指定してください。"); return; }
     saveState();
-    const targetSet = new Set();
-    const baseList = selectedInfoList.length > 0 ? selectedInfoList.map(s => s.note) : notes;
-    baseList.forEach(n => {
-      if (n.type === 'slide') {
-        getTreeNotes(getRootNote(n)).forEach(treeNote => targetSet.add(treeNote));
-      } else {
-        targetSet.add(n);
-      }
-    });
-    targetSet.forEach(n => {
-      if (n.lane !== undefined) n.lane = Math.max(0, Math.min(TOTAL_LANES - (n.width || 1), n.lane + dL));
-      if (n.startLane !== undefined) n.startLane = Math.max(0, Math.min(TOTAL_LANES - (n.startWidth || 1), n.startLane + dL));
-      if (n.endLane !== undefined) n.endLane = Math.max(0, Math.min(TOTAL_LANES - (n.endWidth || 1), n.endLane + dL));
-      if (n.intermediates) n.intermediates.forEach(m => m.lane = Math.max(0, Math.min(TOTAL_LANES - m.width, m.lane + dL)));
-    });
+    selectedInfoList = getSelectedWholeNotes().map(note => ({ note, mode: 'all' }));
+    applyMove(createEditItems(), dL, 0); // 端に着いたら全部止まり、配置は崩れない
     draw();
     logConsole(`${dL} レーン移動`);
     return;
@@ -263,15 +272,7 @@ function executeSingleCommand(rawCmd) {
     if (isNaN(val)) { logConsole("Error: WIDTH には有効な整数値を指定してください。"); return; }
 
     saveState();
-    const targetSet = new Set();
-    const baseList = selectedInfoList.length > 0 ? selectedInfoList.map(s => s.note) : notes;
-    baseList.forEach(n => {
-      if (n.type === 'slide') {
-        getTreeNotes(getRootNote(n)).forEach(treeNote => targetSet.add(treeNote));
-      } else {
-        targetSet.add(n);
-      }
-    });
+    const targetSet = new Set(getSelectedWholeNotes());
     targetSet.forEach(n => {
       if (n.width !== undefined) n.width = Math.max(1, Math.min(TOTAL_LANES - n.lane, isRelative ? n.width + val : val));
       if (n.startWidth !== undefined) n.startWidth = Math.max(1, Math.min(TOTAL_LANES - n.startLane, isRelative ? n.startWidth + val : val));
@@ -289,7 +290,7 @@ function executeSingleCommand(rawCmd) {
     saveState();
     const interval = BASE_TICKS / splitVal;
 
-    const targetList = selectedInfoList.length > 0 ? selectedInfoList.map(s => s.note) : notes;
+    const targetList = selectedInfoList.map(s => s.note);
     targetList.forEach(n => {
       if (n.tick !== undefined) n.tick = snapTick(n.tick, interval);
       if (n.startTick !== undefined) n.startTick = snapTick(n.startTick, interval);
@@ -307,53 +308,8 @@ function executeSingleCommand(rawCmd) {
     if (isNaN(dBars)) { logConsole("Error: DUP には有効な小節数を指定してください。"); return; }
     saveState();
     const dTicks = dBars * BASE_TICKS;
-    if (selectedInfoList.length > 0) {
-      const selectedNotes = Array.from(new Set(selectedInfoList.map(s => s.note)));
-      const noteIdMap = new Map();
-      const midIdMap = new Map();
-
-      selectedNotes.forEach(n => {
-        noteIdMap.set(n.id, Date.now() + Math.random());
-        if (n.intermediates) {
-          n.intermediates.forEach(m => {
-            midIdMap.set(m.id, Date.now() + Math.random());
-          });
-        }
-      });
-
-      const duplicatedNotes = selectedNotes.map(n => {
-        const copy = JSON.parse(JSON.stringify(n));
-        copy.id = noteIdMap.get(n.id);
-
-        if (copy.tick !== undefined) copy.tick = Math.max(0, copy.tick + dTicks);
-        if (copy.startTick !== undefined) copy.startTick = Math.max(0, copy.startTick + dTicks);
-        if (copy.endTick !== undefined) copy.endTick = Math.max(0, copy.endTick + dTicks);
-
-        if (copy.intermediates) {
-          copy.intermediates.forEach(m => {
-            m.id = midIdMap.get(m.id) || (Date.now() + Math.random());
-            m.tick = Math.max(0, m.tick + dTicks);
-          });
-        }
-
-        if (copy.parentId && noteIdMap.has(copy.parentId)) {
-          copy.parentId = noteIdMap.get(copy.parentId);
-          copy.parentMidId = isEdgeBranchAnchor(copy.parentMidId) ? copy.parentMidId : (midIdMap.get(copy.parentMidId) || null);
-        } else {
-          delete copy.parentId;
-          delete copy.parentMidId;
-          delete copy.branchType;
-        }
-
-        return copy;
-      });
-
-      notes.push(...duplicatedNotes);
-      invalidateBpmCache();
-      selectedInfoList = duplicatedNotes.map(n => ({ note: n, mode: 'all' }));
-      draw();
-      logConsole(`${dBars} 小節先に複製`);
-    }
+    addNoteCopies(getSelectedWholeNotes(), dTicks);
+    logConsole(`${dBars} 小節先に複製`);
     return;
   }
 
@@ -362,21 +318,8 @@ function executeSingleCommand(rawCmd) {
     if (isNaN(dBars)) { logConsole("Error: MOVE には有効な小節数を指定してください。"); return; }
     saveState();
     const dTicks = dBars * BASE_TICKS;
-    const targetSet = new Set();
-    const baseList = selectedInfoList.length > 0 ? selectedInfoList.map(s => s.note) : notes;
-    baseList.forEach(n => {
-      if (n.type === 'slide') {
-        getTreeNotes(getRootNote(n)).forEach(treeNote => targetSet.add(treeNote));
-      } else {
-        targetSet.add(n);
-      }
-    });
-    targetSet.forEach(n => {
-      if (n.tick !== undefined) n.tick = Math.max(0, n.tick + dTicks);
-      if (n.startTick !== undefined) n.startTick = Math.max(0, n.startTick + dTicks);
-      if (n.endTick !== undefined) n.endTick = Math.max(0, n.endTick + dTicks);
-      if (n.intermediates) n.intermediates.forEach(m => m.tick = Math.max(0, m.tick + dTicks));
-    });
+    selectedInfoList = getSelectedWholeNotes().map(note => ({ note, mode: 'all' }));
+    applyMove(createEditItems(), 0, dTicks);
     invalidateBpmCache();
     draw();
     logConsole(`${dBars} 小節移動`);
@@ -395,12 +338,9 @@ function executeSingleCommand(rawCmd) {
   if (cmdUpper === 'UNDO') { undo(); return; }
   if (cmdUpper === 'REDO') { redo(); return; }
 
-  if (!isNaN(parseFloat(rawCmd))) {
-    const val = parseFloat(rawCmd);
-    const barIdx = Math.max(0, val - 1);
-    const targetTick = barIdx * BASE_TICKS;
-    jumpToTick(targetTick);
-    logConsole(`${val} 小節目へ移動`);
+  // 数字だけなら GO と同じ。20.5 は 20 小節目の真ん中
+  if (/^\d+(\.\d+)?$/.test(rawCmd)) {
+    goToBar(parseFloat(rawCmd));
     return;
   }
 
@@ -435,7 +375,7 @@ function executeSingleCommand(rawCmd) {
 
   if (cmdUpper === 'BPM' && tokens[1]) {
     const newBpm = parseFloat(tokens[1]);
-    if (isNaN(newBpm)) { logConsole("Error: BPM には有効な数値を指定してください。"); return; }
+    if (!(newBpm > 0)) { logConsole("Error: BPM には有効な数値を指定してください。"); return; }
     document.getElementById('bpmInput').value = newBpm;
     invalidateBpmCache();
     draw();
@@ -501,13 +441,7 @@ function executeSingleCommand(rawCmd) {
   }
 
   if (cmdUpper === 'GO' || cmdUpper === 'GOTO') {
-    const bar = parseInt(tokens[1], 10);
-    if (!Number.isFinite(bar) || bar < 1 || bar > 9999) { logConsole('Error: GO には 1〜9999 の小節番号を指定してください。'); return; }
-    let target = null;
-    forEachBar(Infinity, (start, number) => { if (number === bar) { target = start; return false; } return number < bar; });
-    if (target === null) target = (bar - 1) * BASE_TICKS;
-    jumpToTick(target);
-    logConsole(`${bar} 小節目へ移動`);
+    goToBar(parseInt(tokens[1], 10));
     return;
   }
 

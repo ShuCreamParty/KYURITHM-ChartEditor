@@ -5,6 +5,9 @@
 const SHORTCUTS = [
   { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止' },
   { id: 'restart', group: '再生', keys: ['Shift+Space'], desc: '最初から再生' },
+  { id: 'loop', group: '再生', keys: ['L'], desc: 'ループ ON / OFF' },
+  { id: 'loopStart', group: '再生', keys: ['['], desc: '今の位置をループの始点に' },
+  { id: 'loopEnd', group: '再生', keys: [']'], desc: '今の位置をループの終点に' },
   { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる' },
   { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'もう一度最初から' },
   { id: 'previewPause', group: '再生', keys: ['Space'], desc: 'プレビューの一時停止・再開' },
@@ -16,6 +19,11 @@ const SHORTCUTS = [
   { id: 'copy', group: '編集', keys: ['Ctrl+C'], desc: 'コピー' },
   { id: 'cut', group: '編集', keys: ['Ctrl+X'], desc: '切り取り' },
   { id: 'paste', group: '編集', keys: ['Ctrl+V'], desc: '貼り付け' },
+  { id: 'duplicate', group: '編集', keys: ['Ctrl+D'], desc: '次の小節へ複製' },
+  { id: 'flip', group: '編集', keys: ['F'], desc: '左右反転' },
+  { id: 'flipV', group: '編集', keys: ['Shift+F'], desc: '上下反転' },
+  { id: 'nudge', group: '編集', keys: ['←', '→', '↑', '↓'], desc: '選択を 1 レーン / 1 マス動かす' },
+  { id: 'nudgeWidth', group: '編集', keys: ['Shift+←', 'Shift+→'], desc: '選択の幅を変える' },
   { id: 'selectAll', group: '編集', keys: ['Ctrl+A'], desc: 'すべて選択' },
   { id: 'delete', group: '編集', keys: ['Delete', 'Backspace'], desc: '選択を削除' },
   { id: 'zoomIn', group: '表示', keys: ['Ctrl+;', 'Ctrl++'], desc: '拡大' },
@@ -101,6 +109,12 @@ function clearToolAndSelection() {
 window.addEventListener('keydown', (e) => {
   if (isKeyCapturing()) return; // キー登録中は settings.js が受け取る
 
+  if (e.key === 'Escape' && isContextMenuOpen()) {
+    e.preventDefault();
+    hideContextMenu();
+    return;
+  }
+
   if (isOverlayOpen('modal-help-overlay')) {
     if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); closeHelpModal(); }
     return;
@@ -123,6 +137,12 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === '?') {
     e.preventDefault();
     openHelpModal();
+  } else if (e.key === '[' || e.key === ']') {
+    e.preventDefault();
+    setLoopPoint(e.key === '[' ? 'start' : 'end');
+  } else if (e.code === 'KeyL' && !e.shiftKey && !e.repeat) {
+    e.preventDefault();
+    toggleLoop();
   } else if (e.key === 'Escape') {
     clearToolAndSelection();
   } else if (!isPlaying && /^(Digit|Numpad)[1-7]$/.test(e.code)) {

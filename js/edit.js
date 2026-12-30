@@ -3,6 +3,7 @@
 function updateAudioConfig() {
   const offsetMs = parseFloat(document.getElementById('audioOffsetInput').value) || 0;
   audioOffset = offsetMs / 1000;
+  markChartChanged();
   draw();
 }
 
@@ -172,12 +173,17 @@ function syncBranchNodes() {
   });
 }
 
+// レーンがその時刻のスライドの帯の近くにあるか
+function isNearSlide(n, lane, tick) {
+  const state = getSlideStateAtTick(n, tick);
+  return lane >= state.lane - 3 && lane <= state.lane + state.width + 3;
+}
+
 function findSlideForMid(lane, tick) {
   return notes.find(n => {
     if (n.type !== 'slide') return false;
     if (tick <= n.startTick || tick >= n.endTick) return false;
-    const state = getSlideStateAtTick(n, tick);
-    return lane >= state.lane - 3 && lane <= state.lane + state.width + 3;
+    return isNearSlide(n, lane, tick);
   });
 }
 

@@ -53,13 +53,22 @@ let cachedBpmTimeline = null;
 let playbackStartTick = 0;
 let playbackLeadInTicks = 0;
 
+// 譜面を変えたら呼ぶ。エラーも次の描画で調べ直す
 function invalidateBpmCache() {
   cachedBpmTimeline = null;
+  markChartChanged();
 }
 
+const shownToasts = new Map(); // 文 → 表示時間を延ばす関数
+
+// 同じ文が出ている間は増やさず、表示時間だけ延ばす
 function showNotification(message, duration = 3000) {
   const container = document.getElementById('toast-container');
   if (!container) return;
+  if (shownToasts.has(message)) {
+    shownToasts.get(message)();
+    return;
+  }
 
   const toast = document.createElement('div');
   toast.className = 'toast-message';
@@ -77,6 +86,7 @@ function showNotification(message, duration = 3000) {
   const removeToast = (immediate = false) => {
     if (removed) return;
     removed = true;
+    shownToasts.delete(message);
     clearTimeout(timer);
     if (immediate) {
       toast.remove();
@@ -92,7 +102,12 @@ function showNotification(message, duration = 3000) {
   container.appendChild(toast);
 
   requestAnimationFrame(() => toast.classList.add('show'));
-  timer = setTimeout(removeToast, duration);
+  const extend = () => {
+    clearTimeout(timer);
+    timer = setTimeout(removeToast, duration);
+  };
+  extend();
+  shownToasts.set(message, extend);
 }
 
 function updateAudioNameDisplays(fileName) {
@@ -120,10 +135,21 @@ function buildEditorMeta() {
 // オートセーブ OFF のときは、保存（Ctrl+S）のときだけ書く
 let autoSaveEnabled = true;
 let hasUnsavedChanges = false;
+let lastSaveFailed = false;
+
+function renderSaveStatus() {
+  const el = document.getElementById('saveStatus');
+  const state = lastSaveFailed ? 'failed' : hasUnsavedChanges ? 'unsaved' : 'saved';
+  el.className = `save-status ${state}`;
+  el.textContent = { failed: '保存できません', unsaved: '未保存', saved: '保存済み' }[state];
+  el.dataset.tooltip = state === 'failed' ? 'ブラウザに保存できない。「保存」でファイルに残す'
+    : state === 'unsaved' ? 'オートセーブが OFF。「保存」で保存する' : 'ブラウザに保存済み';
+}
 
 function triggerAutoSave() {
   if (!autoSaveEnabled) {
     hasUnsavedChanges = true;
+    renderSaveStatus();
     return;
   }
   writeChartBackup();
@@ -131,16 +157,21 @@ function triggerAutoSave() {
 
 function writeChartBackup() {
   syncBranchNodes();
-  hasUnsavedChanges = false;
   try {
     const payload = {
       meta: buildEditorMeta(),
       notes: notes
     };
     localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(payload));
+    hasUnsavedChanges = false;
+    lastSaveFailed = false;
   } catch (err) {
     console.error('Failed to save the chart backup.', err);
+    if (!lastSaveFailed) showNotification('ブラウザに保存できませんでした。「保存」でファイルに残してください', 6000);
+    hasUnsavedChanges = true;
+    lastSaveFailed = true;
   }
+  renderSaveStatus();
 }
 
 function loadAutoSavedData() {
@@ -240,6 +271,7 @@ async function loadAudioBackup() {
     audioSourceBlob = record.blob;
     loadedAudioFileName = record.name;
     updateAudioNameDisplays(loadedAudioFileName);
+    markChartChanged();
     triggerAutoSave();
     draw();
     showNotification(`保存していた楽曲を復元しました: ${record.name}`);
@@ -268,6 +300,7 @@ async function removeAudio() {
   document.getElementById('audioFile').value = '';
   updateAudioNameDisplays("");
   await clearAudioBackup();
+  markChartChanged();
   triggerAutoSave();
   draw();
   showNotification("楽曲を削除しました");
@@ -313,6 +346,10 @@ function resetChart() {
     console.error('Failed to clear localStorage backup.', err);
   }
   clearAudioBackup();
+  clearLoop();
+  hasUnsavedChanges = false;
+  lastSaveFailed = false;
+  renderSaveStatus();
 
   invalidateBpmCache();
   updateAudioConfig();
@@ -327,12 +364,19 @@ function clampZoomPercent(value) {
   return Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, Math.round(Number(value) || 100)));
 }
 
-// 譜面速度は譜面ではなく、このブラウザの設定として保存する
+// 譜面速度・音量・ノーツ幅・見ていた位置は譜面ではなく、このブラウザの設定として保存する
+let savedViewTick = null; // 前に見ていた位置。main.js が画面の大きさを決めた後に戻す
+
 function loadEditorPrefs() {
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     applyExperimental(prefs.experimental === true);
     applyAutoSave(prefs.autoSave !== false);
+    applyReturnOnStop(prefs.returnOnStop === true);
+    if (Number.isFinite(prefs.audioVolume)) syncAudioVolume(prefs.audioVolume);
+    if (Number.isFinite(prefs.hitsoundVolume)) syncHitSoundVolume(prefs.hitsoundVolume);
+    if (Number.isFinite(prefs.noteWidth)) setNoteWidth(prefs.noteWidth);
+    if (Number.isFinite(prefs.viewTick)) savedViewTick = prefs.viewTick;
     if (prefs.hiSpeedPercent !== undefined) {
       const percent = clampZoomPercent(prefs.hiSpeedPercent);
       document.getElementById('hiSpeedInput').value = percent;
@@ -349,7 +393,12 @@ function saveEditorPrefs() {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
       hiSpeedPercent: clampZoomPercent(document.getElementById('hiSpeedInput').value),
       experimental: experimentalEnabled,
-      autoSave: autoSaveEnabled
+      autoSave: autoSaveEnabled,
+      returnOnStop: returnOnStop,
+      audioVolume: Number(document.getElementById('audioVolume').value),
+      hitsoundVolume: Number(document.getElementById('hitsoundVolume').value),
+      noteWidth: noteWidth,
+      viewTick: getCurrentJudgeTick()
     }));
   } catch (err) {
     console.error('Failed to save editor preferences.', err);
@@ -376,8 +425,32 @@ function applyAutoSave(on) {
   if (btn) btn.setAttribute('aria-checked', String(on));
 }
 
+// 停止したら、再生を始めた位置に戻すか
+let returnOnStop = false;
+
+function applyReturnOnStop(on) {
+  returnOnStop = on;
+  document.getElementById('returnOnStopToggle').setAttribute('aria-checked', String(on));
+}
+
+function setReturnOnStop(on) {
+  applyReturnOnStop(on);
+  saveEditorPrefs();
+}
+
+window.addEventListener('pagehide', saveEditorPrefs); // 見ていた位置を残す
+
+// 音量はつまみを離したときに保存する。フォーカスも外し、Space での再生・停止に戻す
+['audioVolume', 'audioVolumeNumber', 'hitsoundVolume', 'hitsoundVolumeNumber'].forEach(id => {
+  const input = document.getElementById(id);
+  input.addEventListener('change', saveEditorPrefs);
+  if (input.type === 'range') input.addEventListener('pointerup', () => input.blur());
+  else input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+});
+
 window.addEventListener('beforeunload', (e) => {
-  if (autoSaveEnabled || !hasUnsavedChanges) return;
+  commitPendingUndo(); // 矢印キーで動かした直後の分も保存する
+  if (!hasUnsavedChanges) return;
   e.preventDefault();
   e.returnValue = '';
 });

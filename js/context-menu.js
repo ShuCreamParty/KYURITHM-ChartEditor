@@ -1,4 +1,4 @@
-// 当たり判定・右クリックメニュー・貼り付け・削除
+// 当たり判定・BPM と拍子の線の編集・右クリックメニュー・削除
 
 // ===== 当たり判定 =====
 // マウス位置をレーンと分割数でスナップした tick に直す
@@ -14,82 +14,77 @@ function getGridPos(e) {
   const effHeight = getEffectiveBarHeight();
 
   const lane = Math.max(0, Math.min(TOTAL_LANES - 1, Math.floor((mouseX - LANE_OFFSET_X) / laneWidth)));
-  const rawTick = ((canvas.height - mouseY + scrollY) / effHeight) * BASE_TICKS;
+  const rawTick = ((viewHeight - mouseY + scrollY) / effHeight) * BASE_TICKS;
   const tick = snapTick(rawTick, snapInterval);
 
   return { lane, tick, mouseX, mouseY, laneWidth };
 }
 
+// つかめる上下の範囲(px)。ツールを選んでいて線の間隔が狭いときは、隣の線に置けるように狭める
+const HIT_RANGE = 10;
+const MIN_HIT_RANGE = 3;
+
+function getHitRange() {
+  if (!currentTool) return HIT_RANGE;
+  const gap = (getSnapStep() / BASE_TICKS) * getEffectiveBarHeight();
+  return clampNumber(gap / 2, MIN_HIT_RANGE, HIT_RANGE);
+}
+
 // マウスの下にあるノーツと、つかんだ所を返す。handle は left / right / move
+// いくつか重なるときは、縦に近いもの → 選択中のもの → 横がちょうど上にあるもの → 後から置いたもの の順に選ぶ
 function hitTest(mouseX, mouseY) {
-  const laneAreaWidth = canvas.width - (LANE_OFFSET_X * 2);
+  const laneAreaWidth = viewWidth - (LANE_OFFSET_X * 2);
   const laneWidth = laneAreaWidth / TOTAL_LANES;
   const effHeight = getEffectiveBarHeight();
+  const range = getHitRange();
+  let best = null;
+
+  const consider = (note, part, midId, lane, width, tick) => {
+    const y = viewHeight - ((tick / BASE_TICKS) * effHeight - scrollY);
+    const dy = Math.abs(mouseY - y);
+    if (dy > range) return;
+    const x = LANE_OFFSET_X + lane * laneWidth;
+    const w = width * laneWidth;
+    const inside = mouseX >= x && mouseX <= x + w;
+    // 端の丸はノーツの外側に 10px、内側は細いノーツでも真ん中をつかめる幅にする
+    const inner = Math.min(8, w * 0.3);
+    let handle = null;
+    if (mouseX >= x - 12 && mouseX <= x + inner) handle = 'left';
+    else if (mouseX >= x + w - inner && mouseX <= x + w + 12) handle = 'right';
+    else if (inside) handle = 'move';
+    if (!handle) return;
+
+    const rank = [Math.round(dy), selectedInfoList.some(s => s.note === note) ? 0 : 1, inside ? 0 : 1];
+    const diff = best ? rank.map((v, i) => v - best.rank[i]).find(d => d !== 0) : -1;
+    if (diff < 0) best = { rank, hit: { note, mode: 'part', part, midId, handle } };
+  };
 
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
-    if (n.type === 'slide' && n.endTick <= n.startTick) continue;
-
     if (n.type === 'tap' || n.type === 'hold') {
-      const x = LANE_OFFSET_X + n.lane * laneWidth;
-      const w = n.width * laneWidth;
-      const y = canvas.height - ((n.tick / BASE_TICKS) * effHeight - scrollY);
-
-      if (Math.abs(mouseY - y) <= 10) {
-        if (Math.hypot(mouseX - (x - 2), mouseY - y) <= 10) return { note: n, mode: 'part', part: 'body', handle: 'left' };
-        if (Math.hypot(mouseX - (x + w + 2), mouseY - y) <= 10) return { note: n, mode: 'part', part: 'body', handle: 'right' };
-        if (mouseX >= x && mouseX <= x + w) return { note: n, mode: 'part', part: 'body', handle: 'move' };
-      }
-    }
-    else if (n.type === 'slide') {
-      if (n.intermediates) {
-        for (let m = 0; m < n.intermediates.length; m++) {
-          const mid = n.intermediates[m];
-          const my = canvas.height - ((mid.tick / BASE_TICKS) * effHeight - scrollY);
-          const mx = LANE_OFFSET_X + mid.lane * laneWidth;
-          const mw = mid.width * laneWidth;
-
-          if (Math.abs(mouseY - my) <= 10) {
-            if (Math.hypot(mouseX - (mx - 2), mouseY - my) <= 10) return { note: n, mode: 'part', part: 'mid', midId: mid.id, handle: 'left' };
-            if (Math.hypot(mouseX - (mx + mw + 2), mouseY - my) <= 10) return { note: n, mode: 'part', part: 'mid', midId: mid.id, handle: 'right' };
-            if (mouseX >= mx - 4 && mouseX <= mx + mw + 4) return { note: n, mode: 'part', part: 'mid', midId: mid.id, handle: 'move' };
-          }
-        }
-      }
-
-      const sy = canvas.height - ((n.startTick / BASE_TICKS) * effHeight - scrollY);
-      const sx = LANE_OFFSET_X + n.startLane * laneWidth;
-      const sw = n.startWidth * laneWidth;
-
-      const isBranchStartConnect = (n.parentId && n.parentMidId && n.branchType === 'end');
-      if (!isBranchStartConnect && Math.abs(mouseY - sy) <= 10) {
-        if (Math.hypot(mouseX - (sx - 2), mouseY - sy) <= 10) return { note: n, mode: 'part', part: 'start', handle: 'left' };
-        if (Math.hypot(mouseX - (sx + sw + 2), mouseY - sy) <= 10) return { note: n, mode: 'part', part: 'start', handle: 'right' };
-        if (mouseX >= sx && mouseX <= sx + sw) return { note: n, mode: 'part', part: 'start', handle: 'move' };
-      }
-
-      const ey = canvas.height - ((n.endTick / BASE_TICKS) * effHeight - scrollY);
-      const ex = LANE_OFFSET_X + n.endLane * laneWidth;
-      const ew = n.endWidth * laneWidth;
-
-      const isBranchEndConnect = (n.parentId && n.parentMidId && n.branchType === 'start');
-      if (!isBranchEndConnect && Math.abs(mouseY - ey) <= 10) {
-        if (Math.hypot(mouseX - (ex - 2), mouseY - ey) <= 10) return { note: n, mode: 'part', part: 'end', handle: 'left' };
-        if (Math.hypot(mouseX - (ex + ew + 2), mouseY - ey) <= 10) return { note: n, mode: 'part', part: 'end', handle: 'right' };
-        if (mouseX >= ex && mouseX <= ex + ew) return { note: n, mode: 'part', part: 'end', handle: 'move' };
-      }
+      consider(n, 'body', undefined, n.lane, n.width, n.tick);
+    } else if (n.type === 'slide' && n.endTick > n.startTick) {
+      (n.intermediates || []).forEach(m => consider(n, 'mid', m.id, m.lane, m.width, m.tick));
+      const isBranch = n.parentId && n.parentMidId; // 分岐の接続点は親の点をつかむ
+      if (!(isBranch && n.branchType === 'end')) consider(n, 'start', undefined, n.startLane, n.startWidth, n.startTick);
+      if (!(isBranch && n.branchType === 'start')) consider(n, 'end', undefined, n.endLane, n.endWidth, n.endTick);
     }
   }
+  if (best) return best.hit;
 
-  // BPM 線はレーン全幅にあるので、ノーツを優先して判定幅も狭くする
+  // BPM・拍子の線はレーン全幅にあるので、ノーツを優先して判定幅も狭くする
+  let line = null, lineDistance = Math.min(5, range);
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
     if (!isLineNote(n)) continue;
-    const y = canvas.height - ((n.tick / BASE_TICKS) * effHeight - scrollY);
-    if (Math.abs(mouseY - y) <= 5) {
-      return { note: n, mode: 'part', part: 'body', handle: 'move' };
+    const y = viewHeight - ((n.tick / BASE_TICKS) * effHeight - scrollY);
+    const dy = Math.abs(mouseY - y);
+    if (line ? dy < lineDistance : dy <= lineDistance) {
+      line = n;
+      lineDistance = dy;
     }
   }
+  if (line) return { note: line, mode: 'part', part: 'body', handle: 'move' };
 
   // 全体選択中のスライドは、分岐を含めた枠の中ならつかめる
   for (let i = notes.length - 1; i >= 0; i--) {
@@ -121,8 +116,8 @@ function hitTest(mouseX, mouseY) {
         const minTick = Math.min(...allNodes.map(nd => nd.tick));
         const maxTick = Math.max(...allNodes.map(nd => nd.tick));
 
-        const sy = canvas.height - ((minTick / BASE_TICKS) * effHeight - scrollY);
-        const ey = canvas.height - ((maxTick / BASE_TICKS) * effHeight - scrollY);
+        const sy = viewHeight - ((minTick / BASE_TICKS) * effHeight - scrollY);
+        const ey = viewHeight - ((maxTick / BASE_TICKS) * effHeight - scrollY);
 
         const fx = LANE_OFFSET_X + minL * laneWidth - 6;
         const fw = (maxR - minL) * laneWidth + 12;
@@ -139,63 +134,137 @@ function hitTest(mouseX, mouseY) {
   return null;
 }
 
-// ダブルクリックでスライドを分岐ごと全体選択
+// ダブルクリック: スライドは分岐ごと全体選択、BPM・拍子の線は値をその場で編集
 canvas.addEventListener('dblclick', (e) => {
   if (isPlaying) return;
-  const { mouseX, mouseY } = getGridPos(e);
+  const { mouseX, mouseY, tick } = getGridPos(e);
   const hit = hitTest(mouseX, mouseY);
 
   if (hit && hit.note.type === 'slide') {
     const root = getRootNote(hit.note);
     selectedInfoList = getTreeNotes(root).map(note => ({ note, mode: 'all' }));
     draw();
+    return;
   }
+  // 線と線の間で押したときは、吸い付いた先に置かれた線を開く
+  const line = hit ? hit.note : notes.find(n => n.type === currentTool && isLineNote(n) && n.tick === tick);
+  if (line && isLineNote(line)) openLineEditor(line);
 });
 
-// ===== 右クリックメニュー =====
-function changeBpmNoteValue(noteId) {
-  document.getElementById('custom-context-menu').style.display = 'none';
-  const targetNote = notes.find(n => n.id === noteId);
-  if (targetNote) {
-    const currentBpm = targetNote.bpm || parseFloat(document.getElementById('bpmInput').value) || 120;
-    const inputVal = prompt("新しいBPM値を入力してください:", currentBpm);
-    if (inputVal !== null) {
-      const newBpm = parseFloat(inputVal);
-      if (!isNaN(newBpm) && newBpm > 0) {
-        saveState();
-        targetNote.bpm = newBpm;
-        invalidateBpmCache();
-        draw();
-        logConsole(`BPM ${newBpm}`);
-      }
-    }
-  }
+// ===== BPM・拍子の線の値の編集 =====
+let lineEditor = null; // { input, note }
+
+function openLineEditor(note) {
+  closeLineEditor(true);
+  hideContextMenu();
+  const isBpm = note.type === 'bpm';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = `line-editor ${note.type}`;
+  input.value = isBpm ? note.bpm : `${note.numerator}/${note.denominator}`;
+  input.dataset.tooltip = isBpm ? 'BPM（Enter で決定）' : `拍子。例: 3/4（分母は ${SIGNATURE_DENOMINATORS.join('・')}）`;
+  const y = viewHeight - ((note.tick / BASE_TICKS) * getEffectiveBarHeight() - scrollY);
+  input.style.top = `${clampNumber(y - 26, HEADER_HEIGHT + 2, viewHeight - 30)}px`;
+  input.style.left = `${isBpm ? LANE_OFFSET_X + 4 : viewWidth - LANE_OFFSET_X - 84}px`;
+
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // Esc で選択まで解除しない
+    if (e.isComposing) return;
+    if (e.key === 'Enter') { if (commitLineEditor()) closeLineEditor(false); }
+    else if (e.key === 'Escape') closeLineEditor(false);
+  });
+  input.addEventListener('blur', () => closeLineEditor(true));
+  document.getElementById('editor-container').appendChild(input);
+  lineEditor = { input, note };
+  input.focus();
+  input.select();
 }
 
+// commit: 入力中の値を反映してから閉じる
+function closeLineEditor(commit) {
+  if (!lineEditor) return;
+  if (commit) commitLineEditor();
+  const { input } = lineEditor;
+  lineEditor = null; // 消すときの blur でもう一度呼ばれても何もしない
+  input.remove();
+}
+
+// 使えない値なら知らせて false を返す
+function commitLineEditor() {
+  const { input, note } = lineEditor;
+  if (!notes.includes(note)) return true;
+  if (note.type === 'bpm') {
+    const bpm = Number(input.value);
+    if (!(bpm > 0 && Number.isFinite(bpm))) {
+      showNotification('BPM は 0 より大きい数値で入力してください');
+      return false;
+    }
+    if (bpm === note.bpm) return true;
+    saveState();
+    note.bpm = bpm;
+  } else {
+    const signature = parseSignature(input.value);
+    if (!signature) {
+      showNotification(`拍子は「3/4」の形で入力してください。分母は ${SIGNATURE_DENOMINATORS.join('・')}`);
+      return false;
+    }
+    if (signature.numerator === note.numerator && signature.denominator === note.denominator) return true;
+    saveState();
+    note.numerator = signature.numerator;
+    note.denominator = signature.denominator;
+  }
+  invalidateBpmCache();
+  draw();
+  return true;
+}
+
+function editLineNoteById(noteId) {
+  const note = notes.find(n => String(n.id) === String(noteId));
+  if (note) openLineEditor(note);
+}
+
+// ===== 右クリックメニュー =====
 // 新しく置く拍子変更線。初期値はその位置の拍子
 function createSignatureNote(tick) {
   const current = getSignatureAtTick(tick);
   return { id: Date.now() + Math.random(), type: 'signature', tick, numerator: current.numerator, denominator: current.denominator };
 }
 
-function changeSignatureNoteValue(noteId) {
-  document.getElementById('custom-context-menu').style.display = 'none';
-  const targetNote = notes.find(n => n.id === noteId);
-  if (!targetNote) return;
-  const inputVal = prompt(`新しい拍子を「分子/分母」で入力してください。例: 3/4、7/8
-分子は 1〜${MAX_SIGNATURE_NUMERATOR}、分母は ${SIGNATURE_DENOMINATORS.join('・')}`, `${targetNote.numerator}/${targetNote.denominator}`);
-  if (inputVal === null) return;
-  const signature = parseSignature(inputVal);
-  if (!signature) {
-    logConsole(`Error: 拍子 "${inputVal}" は使えません。例: 3/4`);
-    return;
-  }
-  saveState();
-  targetNote.numerator = signature.numerator;
-  targetNote.denominator = signature.denominator;
-  draw();
-  logConsole(`拍子 ${signature.numerator}/${signature.denominator}`);
+function isContextMenuOpen() {
+  return document.getElementById('custom-context-menu').style.display === 'block';
 }
+
+function hideContextMenu() {
+  document.getElementById('custom-context-menu').style.display = 'none';
+}
+
+// 画面からはみ出さない位置に出す
+function showContextMenu(html, x, y) {
+  const menuEl = document.getElementById('custom-context-menu');
+  menuEl.innerHTML = html;
+  menuEl.style.display = 'block';
+  menuEl.style.left = `${Math.max(4, Math.min(x, window.innerWidth - menuEl.offsetWidth - 4))}px`;
+  menuEl.style.top = `${Math.max(4, Math.min(y, window.innerHeight - menuEl.offsetHeight - 4))}px`;
+}
+
+// 子メニューが右や下にはみ出すときは、左や上へずらす
+function placeSubmenu(sub) {
+  sub.style.left = '100%';
+  sub.style.right = 'auto';
+  sub.style.top = '0';
+  const r = sub.getBoundingClientRect();
+  if (r.right > window.innerWidth - 4) {
+    sub.style.left = 'auto';
+    sub.style.right = '100%';
+  }
+  if (r.bottom > window.innerHeight - 4) sub.style.top = `${window.innerHeight - 4 - r.bottom}px`;
+}
+
+document.getElementById('custom-context-menu').addEventListener('mouseover', (e) => {
+  const item = e.target.closest('.has-submenu');
+  const sub = item && item.querySelector(':scope > .submenu');
+  if (sub && !sub.contains(e.target)) placeSubmenu(sub);
+});
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
@@ -203,7 +272,6 @@ canvas.addEventListener('contextmenu', (e) => {
 
   const { mouseX, mouseY } = getGridPos(e);
   const hit = hitTest(mouseX, mouseY);
-  const menuEl = document.getElementById('custom-context-menu');
 
   if (hit) {
     const isAlreadySelected = selectedInfoList.some(s => s.note === hit.note);
@@ -224,19 +292,20 @@ canvas.addEventListener('contextmenu', (e) => {
 
     if (hasAllSelection || hasMultipleSelection) {
       menuHTML += `
-            <div class="menu-item" onclick="ctxMenuAction('flip')">左右反転</div>
-            <div class="menu-item" onclick="ctxMenuAction('flipV')">上下反転</div>
+            <div class="menu-item" onclick="ctxMenuAction('flip')">左右反転 F</div>
+            <div class="menu-item" onclick="ctxMenuAction('flipV')">上下反転 Shift+F</div>
             <div class="menu-separator"></div>
+            <div class="menu-item" onclick="duplicateToNextBar()">次の小節へ複製 Ctrl+D</div>
             <div class="menu-item" onclick="ctxMenuAction('copy')">コピー Ctrl+C</div>
             <div class="menu-item" onclick="ctxMenuAction('cut')">切り取り Ctrl+X</div>
             <div class="menu-item" onclick="ctxMenuAction('delete')">削除 Delete</div>
           `;
     } else if (note.type === 'bpm') {
-      menuHTML += `<div class="menu-item" onclick="changeBpmNoteValue(${note.id})">BPM値を変更 現在 ${note.bpm || 120}</div>`;
+      menuHTML += `<div class="menu-item" onclick="editLineNoteById('${note.id}')">BPM値を変更 現在 ${note.bpm || 120}</div>`;
       menuHTML += `<div class="menu-separator"></div>`;
       menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">削除 Delete</div>`;
     } else if (note.type === 'signature') {
-      menuHTML += `<div class="menu-item" onclick="changeSignatureNoteValue(${note.id})">拍子を変更 現在 ${note.numerator}/${note.denominator}</div>`;
+      menuHTML += `<div class="menu-item" onclick="editLineNoteById('${note.id}')">拍子を変更 現在 ${note.numerator}/${note.denominator}</div>`;
       menuHTML += `<div class="menu-separator"></div>`;
       menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">削除 Delete</div>`;
     } else if (hit.mode === 'part') {
@@ -260,17 +329,17 @@ canvas.addEventListener('contextmenu', (e) => {
           menuHTML += `
                 <div class="menu-item has-submenu" onclick="toggleSubmenu(event)">曲がり方変更
                   <div class="submenu">
-                    <div class="menu-item" onclick="setCurveForSection('linear', ${sec.noteId}, ${sec.sectionIndex})">直線</div>
-                    <div class="menu-item" onclick="setCurveForSection('in_curve', ${sec.noteId}, ${sec.sectionIndex})">内曲がり</div>
-                    <div class="menu-item" onclick="setCurveForSection('out_curve', ${sec.noteId}, ${sec.sectionIndex})">外曲がり</div>
+                    <div class="menu-item" onclick="setCurveForSection('linear', '${sec.noteId}', ${sec.sectionIndex})">直線</div>
+                    <div class="menu-item" onclick="setCurveForSection('in_curve', '${sec.noteId}', ${sec.sectionIndex})">内曲がり</div>
+                    <div class="menu-item" onclick="setCurveForSection('out_curve', '${sec.noteId}', ${sec.sectionIndex})">外曲がり</div>
                   </div>
                 </div>`;
         } else if (nextSections.length > 1) {
           const buildCurvesMenuForSection = (sec) => {
             return `
-                  <div class="menu-item" onclick="setCurveForSection('linear', ${sec.noteId}, ${sec.sectionIndex})">直線</div>
-                  <div class="menu-item" onclick="setCurveForSection('in_curve', ${sec.noteId}, ${sec.sectionIndex})">内曲がり</div>
-                  <div class="menu-item" onclick="setCurveForSection('out_curve', ${sec.noteId}, ${sec.sectionIndex})">外曲がり</div>
+                  <div class="menu-item" onclick="setCurveForSection('linear', '${sec.noteId}', ${sec.sectionIndex})">直線</div>
+                  <div class="menu-item" onclick="setCurveForSection('in_curve', '${sec.noteId}', ${sec.sectionIndex})">内曲がり</div>
+                  <div class="menu-item" onclick="setCurveForSection('out_curve', '${sec.noteId}', ${sec.sectionIndex})">外曲がり</div>
                 `;
           };
           const sectionsSubmenu = nextSections.map(sec => `
@@ -294,10 +363,10 @@ canvas.addEventListener('contextmenu', (e) => {
             if (canAddStart || canAddEnd) {
               let branchSubmenu = '';
               if (canAddStart) {
-                branchSubmenu += `<div class="menu-item" onclick="addBranchByMenu(${midObj.id}, 'start')">始点を追加</div>`;
+                branchSubmenu += `<div class="menu-item" onclick="addBranchByMenu('${midObj.id}', 'start')">始点を追加</div>`;
               }
               if (canAddEnd) {
-                branchSubmenu += `<div class="menu-item" onclick="addBranchByMenu(${midObj.id}, 'end')">終点を追加</div>`;
+                branchSubmenu += `<div class="menu-item" onclick="addBranchByMenu('${midObj.id}', 'end')">終点を追加</div>`;
               }
 
               menuHTML += `
@@ -309,7 +378,10 @@ canvas.addEventListener('contextmenu', (e) => {
           if (midObj) {
             menuHTML += `<div class="menu-item" onclick="ctxMenuAction('toggle_mid_judge')">${midObj.noJudge ? '判定ありにする' : '判定なしにする'}</div>`;
           }
-          menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">この中間ノーツを削除</div>`;
+          menuHTML += `<div class="menu-separator"></div>`;
+          menuHTML += `<div class="menu-item" onclick="ctxMenuAction('copy')">スライドをコピー Ctrl+C</div>`;
+          menuHTML += `<div class="menu-item" onclick="ctxMenuAction('cut')">スライドを切り取り Ctrl+X</div>`;
+          menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">この中間ノーツを削除 Delete</div>`;
         } else {
           const edge = SLIDE_EDGES[hit.part];
           const removed = !!note[edge.flag];
@@ -322,41 +394,36 @@ canvas.addEventListener('contextmenu', (e) => {
           menuHTML += `<div class="menu-item" onclick="convertSlideEdgeToHold('${note.id}', '${hit.part}')">${edge.label}を HOLD に変換</div>`;
           menuHTML += `<div class="menu-item" onclick="ctxMenuAction('selectAll')">全体選択に切り替え</div>`;
           menuHTML += `<div class="menu-separator"></div>`;
+          menuHTML += `<div class="menu-item" onclick="ctxMenuAction('copy')">スライドをコピー Ctrl+C</div>`;
+          menuHTML += `<div class="menu-item" onclick="ctxMenuAction('cut')">スライドを切り取り Ctrl+X</div>`;
           menuHTML += `<div class="menu-item" onclick="ctxMenuAction('delete')">削除 Delete</div>`;
         }
       }
     } else {
       menuHTML += `
-            <div class="menu-item" onclick="ctxMenuAction('flip')">左右反転</div>
-            <div class="menu-item" onclick="ctxMenuAction('flipV')">上下反転</div>
+            <div class="menu-item" onclick="ctxMenuAction('flip')">左右反転 F</div>
+            <div class="menu-item" onclick="ctxMenuAction('flipV')">上下反転 Shift+F</div>
             <div class="menu-separator"></div>
+            <div class="menu-item" onclick="duplicateToNextBar()">次の小節へ複製 Ctrl+D</div>
             <div class="menu-item" onclick="ctxMenuAction('copy')">コピー Ctrl+C</div>
             <div class="menu-item" onclick="ctxMenuAction('cut')">切り取り Ctrl+X</div>
             <div class="menu-item" onclick="ctxMenuAction('delete')">削除 Delete</div>
           `;
     }
 
-    menuEl.innerHTML = menuHTML;
-    menuEl.style.display = 'block';
-    menuEl.style.left = `${e.clientX}px`;
-    menuEl.style.top = `${e.clientY}px`;
+    showContextMenu(menuHTML, e.clientX, e.clientY);
   } else {
-    menuEl.innerHTML = `
+    showContextMenu(`
           <div class="menu-item" onclick="undo()">元に戻す Ctrl+Z</div>
           <div class="menu-item" onclick="redo()">やり直す Ctrl+Y</div>
           <div class="menu-separator"></div>
           <div class="menu-item" onclick="ctxMenuAction('paste')">貼り付け Ctrl+V</div>
           <div class="menu-item" onclick="ctxMenuAction('selectAllNotes')">すべて選択 Ctrl+A</div>
-        `;
-    menuEl.style.display = 'block';
-    menuEl.style.left = `${e.clientX}px`;
-    menuEl.style.top = `${e.clientY}px`;
+        `, e.clientX, e.clientY);
   }
 });
 
-document.addEventListener('click', () => {
-  document.getElementById('custom-context-menu').style.display = 'none';
-});
+document.addEventListener('click', hideContextMenu);
 
 // 曲がり方を変えられる区間。中間からは、そこから出る終点分岐の区間も含めて左から番号を付ける
 function getNextSectionsFromPart(note, part, midId) {
@@ -440,12 +507,13 @@ function toggleSubmenu(e) {
     const isVisible = sub.style.display === 'block';
     item.parentElement.querySelectorAll(':scope > .menu-item > .submenu').forEach(s => s.style.display = 'none');
     sub.style.display = isVisible ? 'none' : 'block';
+    if (!isVisible) placeSubmenu(sub);
   }
 }
 
 function setCurveForSection(type, noteId, sectionIndex) {
   document.getElementById('custom-context-menu').style.display = 'none';
-  const targetNote = notes.find(n => n.id === noteId);
+  const targetNote = notes.find(n => String(n.id) === String(noteId));
   if (targetNote && targetNote.type === 'slide') {
     saveState();
 
@@ -503,85 +571,13 @@ function convertSlideEdgeToHold(noteId, part) {
 function addBranchByMenu(midId, branchType) {
   document.getElementById('custom-context-menu').style.display = 'none';
   if (selectedInfoList.length === 1 && selectedInfoList[0].note.type === 'slide') {
-    addBranch(selectedInfoList[0].note, midId, branchType);
+    const slide = selectedInfoList[0].note;
+    const mid = (slide.intermediates || []).find(m => String(m.id) === midId); // 属性から来るので文字列。元の id に戻す
+    addBranch(slide, mid ? mid.id : midId, branchType);
   }
 }
 
-// ===== 貼り付け・削除・メニューの操作 =====
-// 判定線の位置に貼り付ける。id は振り直し、一緒に貼った分岐だけ親子をつなぎ直す
-function pasteNotes() {
-  if (clipboardNotes.length === 0) return;
-  saveState();
-
-  const effHeight = getEffectiveBarHeight();
-  const rawTargetTick = ((JUDGE_LINE_Y_OFFSET + scrollY) / effHeight) * BASE_TICKS;
-  const split = parseInt(document.getElementById('splitSelect').value) || 4;
-  const snapInterval = BASE_TICKS / split;
-  const targetTick = snapTick(rawTargetTick, snapInterval);
-
-  const baseTick = Math.min(...clipboardNotes.map(n => n.tick !== undefined ? n.tick : n.startTick));
-  const rawDeltaTick = targetTick - baseTick;
-  let minClipboardTick = Infinity;
-  clipboardNotes.forEach(n => {
-    if (n.tick !== undefined) minClipboardTick = Math.min(minClipboardTick, n.tick);
-    if (n.startTick !== undefined) minClipboardTick = Math.min(minClipboardTick, n.startTick);
-    if (n.endTick !== undefined) minClipboardTick = Math.min(minClipboardTick, n.endTick);
-    if (n.intermediates) {
-      n.intermediates.forEach(m => {
-        minClipboardTick = Math.min(minClipboardTick, m.tick);
-      });
-    }
-  });
-  const deltaTick = Math.max(-minClipboardTick, rawDeltaTick);
-
-  const noteIdMap = new Map();
-  const midIdMap = new Map();
-
-  clipboardNotes.forEach(n => {
-    const newNoteId = Date.now() + Math.random();
-    noteIdMap.set(n.id, newNoteId);
-
-    if (n.intermediates) {
-      n.intermediates.forEach(m => {
-        const newMidId = Date.now() + Math.random();
-        midIdMap.set(m.id, newMidId);
-      });
-    }
-  });
-
-  const pastedNotes = clipboardNotes.map(n => {
-    const copy = JSON.parse(JSON.stringify(n));
-    copy.id = noteIdMap.get(n.id);
-
-    if (copy.tick !== undefined) copy.tick += deltaTick;
-    if (copy.startTick !== undefined) copy.startTick += deltaTick;
-    if (copy.endTick !== undefined) copy.endTick += deltaTick;
-
-    if (copy.intermediates) {
-      copy.intermediates.forEach(m => {
-        m.id = midIdMap.get(m.id) || (Date.now() + Math.random());
-        m.tick += deltaTick;
-      });
-    }
-
-    if (copy.parentId && noteIdMap.has(copy.parentId)) {
-      copy.parentId = noteIdMap.get(copy.parentId);
-      copy.parentMidId = isEdgeBranchAnchor(copy.parentMidId) ? copy.parentMidId : (midIdMap.get(copy.parentMidId) || null);
-    } else {
-      delete copy.parentId;
-      delete copy.parentMidId;
-      delete copy.branchType;
-    }
-
-    return copy;
-  });
-
-  notes.push(...pastedNotes);
-  invalidateBpmCache();
-  selectedInfoList = pastedNotes.map(n => ({ note: n, mode: 'all' }));
-  draw();
-}
-
+// ===== 削除とメニューの操作 =====
 // 中間だけを選んでいればその中間と、そこから出る分岐を消す。それ以外は分岐ごと消す
 function deleteSelectedNotes() {
   saveState();
@@ -619,18 +615,15 @@ function deleteSelectedNotes() {
 }
 
 function ctxMenuAction(type) {
-  document.getElementById('custom-context-menu').style.display = 'none';
-  if (type !== 'copy' && type !== 'delete' && type !== 'paste') saveState();
+  hideContextMenu();
+  if (!['copy', 'cut', 'delete', 'paste'].includes(type)) saveState();
 
   if (type === 'delete') {
     deleteSelectedNotes();
   } else if (type === 'copy') {
-    clipboardNotes = selectedInfoList.map(s => JSON.parse(JSON.stringify(s.note)));
+    copySelection();
   } else if (type === 'cut') {
-    clipboardNotes = selectedInfoList.map(s => JSON.parse(JSON.stringify(s.note)));
-    notes = notes.filter(n => !selectedInfoList.some(s => s.note === n));
-    invalidateBpmCache();
-    selectedInfoList = [];
+    cutSelection();
   } else if (type === 'paste') {
     pasteNotes();
   } else if (type === 'flip') {
@@ -665,6 +658,7 @@ function ctxMenuAction(type) {
     // 分岐の付き先と向きが成り立たなくなるので、分岐のあるスライドは上下反転しない
     if (Array.from(targetSet).some(n => hasBranch(n))) {
       logConsole('Error: 分岐のあるスライドは上下反転できません。');
+      showNotification('分岐のあるスライドは上下反転できません');
       draw();
       return;
     }

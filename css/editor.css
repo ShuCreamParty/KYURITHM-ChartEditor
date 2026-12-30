@@ -53,10 +53,10 @@ body {
   overflow: hidden;
 }
 
-/* 再生中は停止ボタン以外を操作できなくする */
+/* 再生中は、停止・速さ・ループ・音量以外を操作できなくする */
 body.playing-locked #sidebar-left,
 body.playing-locked #editor-container,
-body.playing-locked #sidebar-right > *:not(#play-controls),
+body.playing-locked #sidebar-right > *:not(#play-controls):not(#volume-controls),
 body.playing-locked #play-controls .side-label,
 body.playing-locked #modal-settings-overlay {
   pointer-events: none !important;
@@ -362,7 +362,7 @@ input[type="file"] {
 }
 
 #chartCanvas {
-  flex: 1;
+  flex: none;
   height: 100%;
   background: var(--bg-base);
   cursor: pointer;
@@ -2030,7 +2030,7 @@ kbd {
 /* ===== 分割数のボタン ===== */
 .split-buttons {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
 }
 
@@ -2194,10 +2194,85 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
-/* 11 個なので、余る 1 マスを埋める */
-.split-buttons::after {
-  content: "";
-  background: var(--bg-surface);
+/* 次に置くノーツの幅 */
+.note-width-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.note-width-row input {
+  width: 56px;
+  padding: 4px 6px;
+  text-align: right;
+}
+
+/* 再生の速さとループ */
+.play-option {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.play-option .segmented {
+  display: flex;
+}
+
+.play-option .segmented button {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  font-size: 11px;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+  color: var(--text-primary);
+}
+
+/* 保存の状態 */
+.save-status {
+  align-self: flex-end;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.save-status.unsaved {
+  color: var(--text-primary);
+}
+
+.save-status.failed {
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* エラーの一覧の位置 */
+.error-position {
+  margin-right: 6px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+#error-list li.error-more {
+  cursor: default;
+  color: var(--text-secondary);
+}
+
+/* BPM・拍子の線の値の入力欄 */
+.line-editor {
+  position: absolute;
+  z-index: 20;
+  width: 80px;
+  padding: 3px 6px;
+  font-size: 13px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }
 
 /* ミニマップとズーム */
