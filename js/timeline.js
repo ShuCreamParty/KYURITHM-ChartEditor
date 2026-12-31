@@ -197,11 +197,28 @@ function getBarAtTick(tick) {
   return found;
 }
 
-// 例: 12小節 3拍目。拍は拍子の分母の音符で数える
+// 例: 12小節 3拍目 / 12小節 3拍目+1/4。拍は拍子の分母の音符で数え、拍の途中は拍を 1 とした分数にする
 function formatBarBeat(tick) {
   const bar = getBarAtTick(tick);
-  const beat = (tick - bar.start) / (BASE_TICKS / bar.denominator) + 1;
-  return `${bar.number}小節 ${Number(beat.toFixed(2))}拍目`;
+  const beat = (tick - bar.start) / (BASE_TICKS / bar.denominator);
+  let whole = Math.floor(beat + 1e-6);
+  const rest = beat - whole;
+  let fraction = '';
+  if (rest > 1e-6) {
+    const denominator = [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 128].find(d => Math.abs(rest * d - Math.round(rest * d)) < 1e-6);
+    fraction = denominator ? `+${Math.round(rest * denominator)}/${denominator}` : `+${rest.toFixed(2)}`;
+  }
+  return `${bar.number}小節 ${whole + 1}拍目${fraction}`;
+}
+
+// 小節番号から頭の tick。拍子変更を数える
+function getBarStartTick(number) {
+  let target = 0;
+  forEachBar(Infinity, (start, n) => {
+    target = start;
+    return n < number;
+  });
+  return target;
 }
 
 // 小節の頭から step 刻みに合わせる。小節の長さが割り切れないときは次の小節の頭にも吸い付く

@@ -17,7 +17,9 @@ const PREVIEW_SETTING_DEFS = [
   { key: 'mode', label: 'モード', group: 'basic', kind: 'choice', def: 'auto',
     options: [['auto', 'オート'], ['play', 'テストプレイ']], tip: 'テストプレイのキーは下の「キー」で変える。やり直しは Shift+R' },
   { key: 'startFrom', label: '開始位置', group: 'basic', kind: 'choice', def: 'current',
-    options: [['current', '今の位置'], ['start', '曲の最初']], tip: '選んだ位置の2小節手前から始まる' },
+    options: [['current', '今の位置'], ['start', '曲の最初']], tip: '選んだ位置の2小節手前から始まる。再生速度が 50% 以下なら1小節手前' },
+  { key: 'speedPercent', label: '再生速度', group: 'basic', kind: 'choice', def: 100,
+    options: [[25, '25%'], [50, '50%'], [75, '75%'], [100, '100%']], tip: '曲とノーツを一緒に遅くする。プレビュー中も上のバーで変えられる' },
   { key: 'hiSpeed', label: 'ノーツの速さ', group: 'basic', kind: 'steps', def: 5, min: 1, max: 10, steps: [0.1, 1], digits: 1 },
   { key: 'songOffsetMs', label: '楽曲タイミング', group: 'basic', kind: 'steps', def: 0, min: -200, max: 200, steps: [1, 10],
     unit: 'ms', sign: true, tip: '曲とノーツのずれを直す。音が遅れて聞こえるなら +' },
@@ -84,6 +86,7 @@ function setPreviewSetting(key, value) {
   previewSettings[key] = normalizePreviewValue(getPreviewSettingDef(key), value);
   savePreviewSettings();
   renderPreviewSettings();
+  if (key === 'speedPercent') renderPreviewSpeed();
 }
 
 function stepPreviewSetting(key, delta) {
@@ -288,6 +291,7 @@ function getPreviewGameSettings() {
   PREVIEW_SETTING_DEFS.filter(d => d.group === 'view').forEach(d => { display[d.key] = s[d.key]; });
   return {
     mode: s.mode,                 // 'auto' | 'play'
+    speedPercent: s.speedPercent, // 再生速度。25 / 50 / 75 / 100
     hiSpeed: s.hiSpeed,
     songOffsetMs: s.songOffsetMs,
     judgeOffsetMs: s.judgeOffsetMs,

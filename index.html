@@ -130,10 +130,15 @@
       </div>
       <div class="play-option">
         <span class="volume-label">ループ</span>
-        <div class="segmented">
-          <button type="button" id="btnLoop" onclick="toggleLoop()">ループ</button>
-          <button type="button" onclick="setLoopPoint('start')" data-shortcut="loopStart" data-label="今の位置をループの始点にする">始点</button>
-          <button type="button" onclick="setLoopPoint('end')" data-shortcut="loopEnd" data-label="今の位置をループの終点にする">終点</button>
+        <div class="loop-control">
+          <button type="button" id="btnLoop" class="switch" role="switch" aria-checked="false" onclick="toggleLoop()"
+            data-shortcut="loop" data-label="選択中のノーツか、今の位置から 4 小節をくり返す。範囲は、譜面の左の小節番号の欄を上下になぞるか、番号を打って決める"><span class="switch-knob"></span></button>
+          <span id="loopRangeInputs" class="loop-range" hidden>
+            <input type="number" id="loopFirstBar" min="1" step="1" aria-label="ループの最初の小節" onchange="setLoopBar('first', this.value)">
+            〜
+            <input type="number" id="loopLastBar" min="1" step="1" aria-label="ループの最後の小節" onchange="setLoopBar('last', this.value)">
+            小節
+          </span>
         </div>
       </div>
     </section>
@@ -288,6 +293,7 @@
         <span id="previewStatus" class="preview-status"></span>
       </div>
       <div class="preview-bar-buttons">
+        <div id="previewSpeedButtons" class="segmented preview-speed" title="再生速度"></div>
         <button type="button" class="btn-ghost" id="previewPauseButton" onclick="togglePreviewPause()" title="一時停止・再開（Space）">一時停止</button>
         <button type="button" class="btn-ghost" onclick="restartPreview()" title="もう一度最初から（Shift+R）">最初から</button>
       </div>
@@ -386,6 +392,7 @@
   <script src="js/context-menu.js"></script>
   <script src="js/note-edit.js"></script>
   <script src="js/mouse.js"></script>
+  <script src="js/pointer-guide.js"></script>
   <script src="js/console.js"></script>
   <script src="js/command-bar.js"></script>
   <script src="js/palette.js"></script>

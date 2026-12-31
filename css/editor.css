@@ -2227,6 +2227,49 @@ input[type="range"]::-moz-range-thumb {
   font-size: 11px;
 }
 
+.loop-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.loop-range {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.loop-range[hidden] {
+  display: none;
+}
+
+.loop-range input {
+  width: 38px;
+  padding: 3px 2px;
+  font-size: 12px;
+  text-align: center;
+  appearance: textfield;
+}
+
+.loop-range input::-webkit-outer-spin-button,
+.loop-range input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.preview-speed button {
+  min-width: 46px;
+}
+
+.preview-speed button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .segmented button[aria-pressed="true"] {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent-border);

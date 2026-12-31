@@ -173,37 +173,6 @@ function draw() {
     }
   });
 
-  // ノーツの見た目はゲームの NoteManager.ApplyNoteStyle と同じ。変えたらゲームも直す
-  // 角を丸め、内側に縁を付ける。縁は奥側が白、手前側が黒
-  // plain はスライドの中間ノーツ用で、丸めも縁もない
-  function drawNoteBody(x, y, w, h, color, plain = false) {
-    ctx.save();
-    if (plain) {
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, w, h);
-      ctx.restore();
-      return;
-    }
-
-    const radius = Math.min(h * NOTE_STYLE.cornerRadius, w / 2);
-    const border = Math.min(h * NOTE_STYLE.outlineWidth, w / 2);
-    const outline = ctx.createLinearGradient(0, y, 0, y + h);
-    outline.addColorStop(0, '#ffffff');
-    outline.addColorStop(1, '#000000');
-    ctx.fillStyle = outline;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
-    ctx.fill();
-
-    if (w > border * 2 && h > border * 2) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.roundRect(x + border, y + border, w - border * 2, h - border * 2, Math.max(0, radius - border));
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
   const renderOrder = ['slide', 'tap', 'hold'];
   const selectionByNote = new Map(selectedInfoList.map(s => [s.note, s]));
   // 画面に入るものだけ描く。太さと選択枠の分だけ広く取る
@@ -392,6 +361,8 @@ function draw() {
     ctx.strokeRect(rx, ry, rw, rh);
   }
 
+  drawPointerGuide(laneWidth, laneAreaWidth, effHeight);
+
   // 上のレーン番号
   ctx.fillStyle = '#17181b';
   ctx.fillRect(0, 0, viewWidth, HEADER_HEIGHT);
@@ -414,13 +385,43 @@ function draw() {
 }
 
 // くり返し再生の範囲。左右の余白に帯、範囲の端に線を出す
+// ノーツの見た目はゲームの NoteManager.ApplyNoteStyle と同じ。変えたらゲームも直す
+// 角を丸め、内側に縁を付ける。縁は奥側が白、手前側が黒
+// plain はスライドの中間ノーツ用で、丸めも縁もない
+function drawNoteBody(x, y, w, h, color, plain = false) {
+  ctx.save();
+  if (plain) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    return;
+  }
+
+  const radius = Math.min(h * NOTE_STYLE.cornerRadius, w / 2);
+  const border = Math.min(h * NOTE_STYLE.outlineWidth, w / 2);
+  const outline = ctx.createLinearGradient(0, y, 0, y + h);
+  outline.addColorStop(0, '#ffffff');
+  outline.addColorStop(1, '#000000');
+  ctx.fillStyle = outline;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+
+  if (w > border * 2 && h > border * 2) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x + border, y + border, w - border * 2, h - border * 2, Math.max(0, radius - border));
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawLoopRange(laneAreaWidth, effHeight) {
-  if (!loopRange) return;
+  if (!loopEnabled || !loopRange) return;
   const top = viewHeight - ((loopRange.end / BASE_TICKS) * effHeight - scrollY);
   const bottom = viewHeight - ((loopRange.start / BASE_TICKS) * effHeight - scrollY);
   if (bottom < 0 || top > viewHeight) return;
   ctx.save();
-  ctx.globalAlpha = loopEnabled ? 1 : 0.4;
   ctx.fillStyle = 'rgba(76, 127, 200, 0.10)';
   ctx.fillRect(LANE_OFFSET_X, top, laneAreaWidth, bottom - top);
   ctx.fillStyle = LOOP_COLOR;
@@ -428,6 +429,17 @@ function drawLoopRange(laneAreaWidth, effHeight) {
   ctx.fillRect(LANE_OFFSET_X + laneAreaWidth + 1, top, 3, bottom - top);
   ctx.fillRect(LANE_OFFSET_X, top - 1, laneAreaWidth, 2);
   ctx.fillRect(LANE_OFFSET_X, bottom - 1, laneAreaWidth, 2);
+  // 端のつまみ。上下にドラッグして範囲を変える（playback.js の hitLoopEdge）
+  [top, bottom].forEach(y => {
+    const x = LANE_OFFSET_X + laneAreaWidth + 6;
+    ctx.fillStyle = LOOP_COLOR;
+    ctx.beginPath();
+    ctx.roundRect(x, y - 8, 30, 16, 4);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 9, y - 3, 12, 1.5);
+    ctx.fillRect(x + 9, y + 1.5, 12, 1.5);
+  });
   ctx.restore();
 }
 
@@ -466,9 +478,8 @@ function drawMinimap() {
     mCtx.fillRect(nx, ny - nh, nw, Math.max(2, nh));
   });
 
-  if (loopRange) {
+  if (loopEnabled && loopRange) {
     const loopTop = mH - (loopRange.end / totalChartTicks) * mH;
-    mCtx.globalAlpha = loopEnabled ? 1 : 0.4;
     mCtx.fillStyle = LOOP_COLOR;
     mCtx.fillRect(0, loopTop, 2, Math.max(2, ((loopRange.end - loopRange.start) / totalChartTicks) * mH));
     mCtx.globalAlpha = 1;

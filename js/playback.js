@@ -14,13 +14,19 @@ function setPlaybackSpeed(percent) {
 }
 
 // ===== くり返し再生 =====
+// 小節単位。左の小節番号の欄をなぞる・範囲の線を動かす・小節番号を打つ、のどれでも決められる
 const DEFAULT_LOOP_BARS = 4;
-let loopRange = null; // { start, end }（tick）
+const LOOP_EDGE_RANGE = 9; // レーンの外で線をつかめる上下の範囲(px)
+const LOOP_LINE_RANGE = 4; // レーンの上で線をつかめる上下の範囲(px)
+const LOOP_COLUMN_WIDTH = LANE_OFFSET_X - 13; // 小節番号の欄。右の 13px はレーン 0 のノーツの端をつかむ所
+let loopRange = null; // { start, end }（tick。どちらも小節の頭）
 let loopEnabled = false;
+let loopDrag = null; // 範囲を動かしている間 { part: 'start' / 'end' / 'new', anchorTick, startX, startY, moved }
 
 function clearLoop() {
   loopRange = null;
   loopEnabled = false;
+  loopDrag = null;
   renderPlaybackOptions();
 }
 
@@ -34,51 +40,114 @@ function getBarHeadAfter(tick, count) {
   return head;
 }
 
-// 範囲がないまま ON にしたら、選択中のノーツのある小節か、いまの位置から 4 小節にする
-function createDefaultLoopRange() {
-  const selected = selectedInfoList.map(s => s.note);
-  const from = selected.length > 0 ? Math.min(...selected.map(n => getNoteHead(n).tick)) : getCurrentJudgeTick();
-  const start = getBarAtTick(from).start;
-  if (selected.length === 0) return { start, end: getBarHeadAfter(start, DEFAULT_LOOP_BARS) };
-  return { start, end: getBarHeadAfter(Math.max(...selected.map(n => n.type === 'slide' ? n.endTick : n.tick)), 1) };
-}
-
-function toggleLoop() {
-  const tick = isPlaying ? getPlayingTick() : null;
-  if (!loopEnabled && !loopRange) loopRange = createDefaultLoopRange();
-  loopEnabled = !loopEnabled;
-  applyLoopChange(tick);
-}
-
-// いまの判定線の位置を範囲の始まり・終わりにする。前後が逆になるときは反対側を 1 小節分ずらす
-function setLoopPoint(edge) {
-  const playingTick = isPlaying ? getPlayingTick() : null;
-  const tick = snapTick(Math.max(0, playingTick !== null ? playingTick : getCurrentJudgeTick()), getSnapStep());
-  const range = loopRange || { start: 0, end: 0 };
-  if (edge === 'start') {
-    loopRange = { start: tick, end: range.end > tick ? range.end : getBarHeadAfter(tick, 1) };
-  } else {
-    if (tick <= 0) return;
-    loopRange = { start: loopRange && range.start < tick ? range.start : Math.max(0, tick - BASE_TICKS), end: tick };
+// 2 個以上選んでいればその小節、なければ今の位置から 4 小節。今の位置が前の範囲の中なら、前の範囲をそのまま使う
+function chooseLoopRange(currentTick) {
+  const selected = getSelectedWholeNotes();
+  if (countWholeNotes(selected) >= 2) {
+    return {
+      start: getBarAtTick(Math.min(...selected.map(n => getNoteHead(n).tick))).start,
+      end: getBarHeadAfter(getBarAtTick(Math.max(...selected.map(n => n.type === 'slide' ? n.endTick : n.tick))).start, 1)
+    };
   }
-  loopEnabled = true;
-  applyLoopChange(playingTick);
+  if (loopRange && currentTick >= loopRange.start && currentTick < loopRange.end) return loopRange;
+  const start = getBarAtTick(currentTick).start;
+  return { start, end: getBarHeadAfter(start, DEFAULT_LOOP_BARS) };
 }
 
-function applyLoopChange(playingTick) {
+// 再生中も切り替えられる。OFF にすると、そのまま先へ進む
+function toggleLoop() {
+  const playingTick = isPlaying ? getPlayingTick() : null;
+  if (!loopEnabled) loopRange = chooseLoopRange(Math.max(0, playingTick !== null ? playingTick : getCurrentJudgeTick()));
+  loopEnabled = !loopEnabled;
+  loopDrag = null;
   renderPlaybackOptions();
   if (playingTick !== null) restartPlaybackAt(playingTick);
   else draw();
 }
 
+function getTickAtY(mouseY) {
+  return Math.max(0, ((viewHeight - mouseY + scrollY) / getEffectiveBarHeight()) * BASE_TICKS);
+}
+
+// 範囲の線の近くか。'start' / 'end' / null
+function hitLoopEdge(mouseY, range) {
+  if (!loopEnabled || !loopRange) return null;
+  const distance = tick => Math.abs(mouseY - (viewHeight - ((tick / BASE_TICKS) * getEffectiveBarHeight() - scrollY)));
+  const start = distance(loopRange.start), end = distance(loopRange.end);
+  if (Math.min(start, end) > range) return null;
+  return start < end ? 'start' : 'end';
+}
+
+// 押すとループの範囲を動かす所か。レーンの上では、ノーツもツールもないときだけ線をつかめる
+function hitLoop(mouseX, mouseY) {
+  if (mouseY < HEADER_HEIGHT) return null;
+  const inColumn = mouseX < LOOP_COLUMN_WIDTH;
+  if (inColumn || mouseX > viewWidth - LANE_OFFSET_X + 13) return hitLoopEdge(mouseY, LOOP_EDGE_RANGE) || (inColumn ? 'new' : null);
+  return !currentTool && !hitTest(mouseX, mouseY) ? hitLoopEdge(mouseY, LOOP_LINE_RANGE) : null;
+}
+
+function startLoopDrag(part, pointer, mouseY) {
+  loopDrag = { part, anchorTick: getTickAtY(mouseY), startX: pointer.clientX, startY: pointer.clientY, moved: false };
+}
+
+// 線は近い小節の頭へ動かす。新しく決めるときは、なぞった小節を全部入れる。1 小節より短くはしない
+function updateLoopDrag(mouseY) {
+  const tick = getTickAtY(mouseY);
+  const bar = getBarAtTick(tick);
+  if (loopDrag.part === 'new') {
+    const anchor = getBarAtTick(loopDrag.anchorTick);
+    const first = bar.start < anchor.start ? bar : anchor, last = bar.start < anchor.start ? anchor : bar;
+    loopRange = { start: first.start, end: last.start + last.length };
+    loopEnabled = true;
+  } else {
+    const head = tick - bar.start < bar.length / 2 ? bar.start : bar.start + bar.length;
+    if (loopDrag.part === 'start') loopRange = { start: Math.min(head, getBarAtTick(loopRange.end - 1).start), end: loopRange.end };
+    else loopRange = { start: loopRange.start, end: Math.max(head, getBarHeadAfter(loopRange.start, 1)) };
+  }
+  renderPlaybackOptions();
+  draw();
+}
+
+// 小節番号の入力。始めと終わりが逆になったら、もう一方を同じ小節にそろえる
+function setLoopBar(edge, value) {
+  const number = Math.round(Number(value));
+  if (loopRange && value !== '' && Number.isFinite(number)) {
+    const bar = clampNumber(number, 1, 9999);
+    const { first, last } = getLoopBars();
+    const from = edge === 'first' ? bar : Math.min(first, bar);
+    const to = edge === 'last' ? bar : Math.max(last, bar);
+    const playingTick = isPlaying ? getPlayingTick() : null;
+    loopRange = { start: getBarStartTick(from), end: getBarStartTick(to + 1) };
+    if (playingTick !== null) restartPlaybackAt(playingTick);
+  }
+  renderPlaybackOptions();
+  draw();
+}
+
+['loopFirstBar', 'loopLastBar'].forEach(id => {
+  const input = document.getElementById(id);
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') input.blur(); });
+});
+
+function getLoopBars() {
+  return { first: getBarAtTick(loopRange.start).number, last: getBarAtTick(loopRange.end - 1).number };
+}
+
+function formatLoopRange() {
+  const { first, last } = getLoopBars();
+  return first === last ? `${first} 小節` : `${first}〜${last} 小節`;
+}
+
 function renderPlaybackOptions() {
   document.getElementById('speedButtons').innerHTML = PLAYBACK_SPEEDS.map(p =>
     `<button type="button" class="${p / 100 === playbackRate ? 'active' : ''}" onclick="setPlaybackSpeed(${p})">${p}%</button>`).join('');
-  const btn = document.getElementById('btnLoop');
-  btn.setAttribute('aria-pressed', String(loopEnabled));
-  btn.dataset.tooltip = loopRange
-    ? `ループ（L） ${formatBarBeat(loopRange.start)} 〜 ${formatBarBeat(loopRange.end)}`
-    : 'ループ（L） 選択中のノーツか、今の位置から 4 小節';
+  document.getElementById('btnLoop').setAttribute('aria-checked', String(loopEnabled));
+  document.getElementById('loopRangeInputs').hidden = !loopEnabled;
+  if (!loopEnabled) return;
+  const { first, last } = getLoopBars();
+  document.getElementById('loopFirstBar').value = first;
+  document.getElementById('loopLastBar').value = last;
 }
 
 // ===== 再生 =====

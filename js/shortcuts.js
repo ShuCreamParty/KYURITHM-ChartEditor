@@ -6,14 +6,14 @@ const SHORTCUTS = [
   { id: 'play', group: '再生', keys: ['Space'], desc: '再生 / 停止' },
   { id: 'restart', group: '再生', keys: ['Shift+Space'], desc: '最初から再生' },
   { id: 'loop', group: '再生', keys: ['L'], desc: 'ループ ON / OFF' },
-  { id: 'loopStart', group: '再生', keys: ['['], desc: '今の位置をループの始点に' },
-  { id: 'loopEnd', group: '再生', keys: [']'], desc: '今の位置をループの終点に' },
+  { id: 'loopRange', group: '再生', keys: ['ドラッグ'], desc: '小節番号の欄を上下になぞってループ範囲' },
   { id: 'preview', group: '再生', keys: ['Esc'], desc: 'プレビューを閉じる' },
   { id: 'previewRestart', group: '再生', keys: ['Shift+R'], desc: 'もう一度最初から' },
   { id: 'previewPause', group: '再生', keys: ['Space'], desc: 'プレビューの一時停止・再開' },
   { id: 'tools', group: '編集', keys: ['1〜7'], desc: 'ツール' },
   { id: 'split', group: '編集', keys: [',', '.'], desc: '分割数を粗く / 細かく' },
   { id: 'escape', group: '編集', keys: ['Esc'], desc: 'ツールと選択を解除' },
+  { id: 'slideDrag', group: '編集', keys: ['ドラッグ'], desc: 'SLIDE を置きながら終点を決める' },
   { id: 'undo', group: '編集', keys: ['Ctrl+Z'], desc: '元に戻す' },
   { id: 'redo', group: '編集', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], desc: 'やり直し' },
   { id: 'copy', group: '編集', keys: ['Ctrl+C'], desc: 'コピー' },
@@ -137,9 +137,6 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === '?') {
     e.preventDefault();
     openHelpModal();
-  } else if (e.key === '[' || e.key === ']') {
-    e.preventDefault();
-    setLoopPoint(e.key === '[' ? 'start' : 'end');
   } else if (e.code === 'KeyL' && !e.shiftKey && !e.repeat) {
     e.preventDefault();
     toggleLoop();

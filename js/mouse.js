@@ -44,8 +44,16 @@ canvas.addEventListener('mousedown', (e) => {
 
   const { lane, tick, mouseX, mouseY } = getGridPos(e);
   const additive = e.ctrlKey || e.metaKey;
-  const hit = hitTest(mouseX, mouseY);
   lastPointer = { clientX: e.clientX, clientY: e.clientY };
+
+  const loopPart = hitLoop(mouseX, mouseY);
+  if (loopPart) {
+    startLoopDrag(loopPart, lastPointer, mouseY);
+    startEdgeScroll();
+    return;
+  }
+
+  const hit = hitTest(mouseX, mouseY);
 
   if (hit) {
     const collapseTo = selectByHit(hit, additive);
@@ -63,7 +71,8 @@ canvas.addEventListener('mousedown', (e) => {
     };
     startEdgeScroll();
   } else if (currentTool) {
-    placeNote(currentTool, lane, tick);
+    const placed = placeNote(currentTool, lane, tick);
+    if (placed && placed.type === 'slide') startSlideDrag(placed, lane);
   } else {
     if (!additive) selectedInfoList = [];
     selectionBox = { active: true, startX: mouseX, startWorldY: scrollY - mouseY, currentX: mouseX, currentY: mouseY, moved: false };
@@ -72,8 +81,27 @@ canvas.addEventListener('mousedown', (e) => {
   draw();
 });
 
+// 置いたスライドの終点を、押したまま動かして決める。動かさずに離せば 1 マスの長さのまま
+function startSlideDrag(note, lane) {
+  const placedSelection = selectedInfoList;
+  selectedInfoList = [{ note, mode: 'part', part: 'end' }];
+  dragTarget = {
+    primaryHit: { note, part: 'end' },
+    handle: 'move',
+    startLane: lane,
+    startTick: note.endTick, // 終点がマウスの位置に来るようにする
+    startX: lastPointer.clientX,
+    startY: lastPointer.clientY,
+    moved: false,
+    collapseTo: placedSelection,
+    isPlacing: true,
+    items: createEditItems()
+  };
+  startEdgeScroll();
+}
+
 window.addEventListener('mousemove', (e) => {
-  if (!dragTarget && !selectionBox.active) return;
+  if (!dragTarget && !selectionBox.active && !loopDrag) return;
   lastPointer = { clientX: e.clientX, clientY: e.clientY };
   updatePointerDrag();
 });
@@ -81,6 +109,13 @@ window.addEventListener('mousemove', (e) => {
 // ドラッグ中の移動・幅の変更・範囲選択を、いまのマウス位置とスクロールで計算し直す
 function updatePointerDrag() {
   if (!lastPointer || isPlaying) return;
+
+  if (loopDrag) {
+    if (!loopDrag.moved && Math.hypot(lastPointer.clientX - loopDrag.startX, lastPointer.clientY - loopDrag.startY) < DRAG_START_DISTANCE) return;
+    loopDrag.moved = true;
+    updateLoopDrag(clampNumber(getGridPos(lastPointer).mouseY, HEADER_HEIGHT, viewHeight));
+    return;
+  }
 
   if (selectionBox.active) {
     const { mouseX, mouseY } = getGridPos(lastPointer);
@@ -127,9 +162,9 @@ function startEdgeScroll() {
 }
 
 function stepEdgeScroll() {
-  const dragging = selectionBox.active || (dragTarget && isOverCanvas(lastPointer));
-  if (!dragTarget && !selectionBox.active) return;
-  const moved = selectionBox.active ? selectionBox.moved : dragTarget.moved; // 端のノーツを押しただけでは動かさない
+  if (!dragTarget && !selectionBox.active && !loopDrag) return;
+  const dragging = selectionBox.active || loopDrag || isOverCanvas(lastPointer);
+  const moved = loopDrag ? loopDrag.moved : selectionBox.active ? selectionBox.moved : dragTarget.moved; // 端のノーツを押しただけでは動かさない
   const speed = dragging && moved && !isPlaying ? getEdgeScrollSpeed() : 0;
   if (speed !== 0) {
     scrollY = clampScrollY(scrollY + speed);
@@ -178,8 +213,12 @@ function selectNotesInRect(rect) {
 }
 
 window.addEventListener('mouseup', (e) => {
+  if (loopDrag) {
+    loopDrag = null;
+    draw(); // 範囲の文字を消す
+  }
   // 左サイドバーの上で離したら消す。ドラッグ開始時の記録で 1 回の取り消しで戻る
-  if (dragTarget && !isPlaying && isOverTrash(e)) {
+  if (dragTarget && !dragTarget.isPlacing && !isPlaying && isOverTrash(e)) {
     trashDraggedNotes();
     dragTarget = null;
     commitPendingUndo();
@@ -208,8 +247,10 @@ window.addEventListener('mouseup', (e) => {
     }
   });
 
+  const hadDrag = !!dragTarget;
   dragTarget = null;
   commitPendingUndo();
+  if (hadDrag) draw(); // 位置の文字を消す
 });
 
 canvas.addEventListener('wheel', (e) => {
@@ -223,7 +264,7 @@ canvas.addEventListener('wheel', (e) => {
     scrollY = clampScrollY(scrollY - e.deltaY);
     draw();
   }
-  if (dragTarget || selectionBox.active) updatePointerDrag();
+  if (dragTarget || selectionBox.active || loopDrag) updatePointerDrag();
 }, { passive: false });
 
 // ===== キーボード =====
@@ -249,6 +290,10 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (isPlaying) return;
+  if (dragTarget || selectionBox.active || loopDrag) { // ドラッグの途中で取り消しや削除をすると、つかんでいるノーツがなくなる
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+    return;
+  }
 
   if (e.ctrlKey || e.metaKey) {
     if (e.key === 'z' || e.key === 'Z') {

@@ -38,6 +38,7 @@ function selectTool(type) {
     const btn = document.querySelector(`.btn-${type}`);
     if (btn) btn.classList.add('active');
   }
+  requestGuideDraw(); // 置く前のノーツの見た目を切り替える
 }
 
 // ===== 分割数 =====

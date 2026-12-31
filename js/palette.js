@@ -102,18 +102,48 @@ Object.keys(PALETTE_DRAG_STYLE).forEach(type => {
   document.querySelector(`.palette-btn.btn-${type}`).prepend(drawPaletteIcon(type));
 });
 
+let paletteDragging = false; // パレットから引いている間
+
 function onPaletteDragStart(e, type) {
-  selectTool(type);
+  if (currentTool !== type) selectTool(type); // 選択中のツールを引いたときに解除しない
+  paletteDragging = true;
   e.dataTransfer.setData('text/plain', type);
-  const image = createDragImage(type);
-  const dragImgCanvas = image.canvas;
-  document.body.appendChild(dragImgCanvas);
-  dragImgCanvas.style.position = 'absolute';
-  dragImgCanvas.style.top = '-1000px';
-  // カーソルを左端のレーンの真ん中に合わせ、置いたときカーソルのレーンが左端になるようにする
-  e.dataTransfer.setDragImage(dragImgCanvas, image.hotX, image.hotY);
-  setTimeout(() => document.body.removeChild(dragImgCanvas), 0);
+  // ブラウザが付ける絵は消せないので透明にし、譜面の上では置かれる位置の半透明のノーツだけを見せる
+  e.dataTransfer.setDragImage(emptyDragImage, 0, 0);
 }
+
+const emptyDragImage = document.createElement('canvas');
+emptyDragImage.width = emptyDragImage.height = 1;
+emptyDragImage.style.cssText = 'position: absolute; top: -10px;';
+document.body.appendChild(emptyDragImage); // 画面にないと、絵として使えないブラウザがある
+
+// 譜面に入るまでは、引いているノーツをカーソルに付ける
+let paletteGhost = null;
+
+function removePaletteGhost() {
+  if (paletteGhost) paletteGhost.remove();
+  paletteGhost = null;
+}
+
+document.addEventListener('dragover', (e) => {
+  if (!paletteDragging) return;
+  if (isOverCanvas(e)) {
+    removePaletteGhost();
+    return;
+  }
+  if (!paletteGhost) {
+    const image = createDragImage(currentTool);
+    paletteGhost = document.createElement('div');
+    paletteGhost.className = 'drag-ghost';
+    paletteGhost.appendChild(image.canvas);
+    paletteGhost.dataset.hotX = image.hotX;
+    paletteGhost.dataset.hotY = image.hotY;
+    document.body.appendChild(paletteGhost);
+  }
+  paletteGhost.style.left = `${e.clientX - Number(paletteGhost.dataset.hotX)}px`;
+  paletteGhost.style.top = `${e.clientY - Number(paletteGhost.dataset.hotY)}px`;
+});
+window.addEventListener('dragend', removePaletteGhost);
 
 const container = document.getElementById('editor-container');
 container.addEventListener('dragover', (e) => e.preventDefault());
@@ -200,7 +230,7 @@ function trashDraggedNotes() {
 // キャンバスの外へドラッグしたら、ノーツの見た目をカーソルに付けて運ぶ
 // 左サイドバーの上では捨てる場所として光らせる
 window.addEventListener('mousemove', (e) => {
-  if (!dragTarget || isPlaying) {
+  if (!dragTarget || dragTarget.isPlacing || isPlaying) { // 置いている途中のスライドは運ばない
     if (dragGhost || trashArea.classList.contains('trash-hover')) endTrashDrag();
     return;
   }

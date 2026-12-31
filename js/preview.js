@@ -3,10 +3,11 @@
 // ゲームは公開時に preview/ に入る。.github/workflows/pages.yml が Release の preview.zip を展開する。
 // preview/manifest.json は Unity の「プレビューを書き出す」が作る:
 //   { "version": ゲームの版, "chartFormat": 譜面形式の版, "totalBytes": 合計の大きさ,
+//     "playbackSpeed": 再生速度を変えられるゲームなら true,
 //     "loaderUrl", "dataUrl", "frameworkUrl", "codeUrl": preview/ から見た Unity のファイルの場所 }
 //
 // ゲームとのやりとり。変えたらゲーム側の PreviewBridge も直す
-//   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ 'StopPreview' ／ 'PausePreview' ／ 'ResumePreview'。JSON 以外は ''
+//   エディタ → ゲーム: unityInstance.SendMessage('PreviewBridge', 'StartPreview', JSON) ／ 'StopPreview' ／ 'PausePreview' ／ 'ResumePreview' ／ 'SetPreviewSpeed'（'25'〜'100'。流したまま変える）。JSON と速さ以外は ''
 //     JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲の blob URL, audioName: 楽曲のファイル名で、拡張子から音源の種類を決める,
 //              startTick, leadInTicks, settings: settings.js の getPreviewGameSettings }
 //     曲と小節線は startTick の leadInTicks 手前から流れ、ノーツは startTick より後ろだけ出る
@@ -16,7 +17,7 @@
 const PREVIEW_BASE = 'preview/';
 const PREVIEW_CHART_FORMAT = 2; // 譜面形式の版。譜面の形をゲームと一緒に変えたら上げる。manifest の chartFormat と比べる
 const PREVIEW_LOADED_KEY = 'kyurithm_preview_loaded_version'; // 読み込み済みのゲームの版。初回と更新後だけ案内を出す
-const PREVIEW_LEAD_IN_TICKS = BASE_TICKS * 2; // 開始位置の2小節手前から曲を流す
+const PREVIEW_LEAD_IN_TICKS = BASE_TICKS * 2; // 開始位置の2小節手前から曲を流す（遅い速さでは1小節）
 
 let previewManifest = null;     // 読めた manifest。なければ null
 let previewManifestError = '';  // manifest が読めなかった理由。画面に出す
@@ -97,6 +98,9 @@ function showPreviewStart(firstLoad) {
       const mb = previewManifest.totalBytes ? `約 ${Math.ceil(previewManifest.totalBytes / 1048576)} MB の` : '';
       messages.push(`<div class="notice-info">初回は${mb}ゲームの読み込みに時間がかかります。</div>`);
     }
+    if (previewManifest && !previewManifest.playbackSpeed && previewSettings.speedPercent !== 100) {
+      messages.push('<div class="notice-warn">公開中のゲームはまだ再生速度を変えられないため、100% で流れます。</div>');
+    }
     if (previewManifest && previewManifest.chartFormat !== PREVIEW_CHART_FORMAT) {
       messages.push(`<div class="notice-warn">ゲームの譜面形式（${previewManifest.chartFormat}）がエディタ（${PREVIEW_CHART_FORMAT}）と違います。正しく表示されないことがあります。</div>`);
     }
@@ -124,6 +128,11 @@ function getCurrentJudgeTick() {
   return Math.max(0, ((JUDGE_LINE_Y_OFFSET + scrollY) / getEffectiveBarHeight()) * BASE_TICKS);
 }
 
+// 遅い速さでは待ち時間が長くなるので、手前の小節を 1 つに減らす
+function getPreviewLeadInTicks() {
+  return previewSettings.speedPercent <= 50 ? BASE_TICKS : PREVIEW_LEAD_IN_TICKS;
+}
+
 function buildPreviewRequest() {
   if (previewAudioUrl) URL.revokeObjectURL(previewAudioUrl);
   previewAudioUrl = URL.createObjectURL(audioSourceBlob);
@@ -132,7 +141,7 @@ function buildPreviewRequest() {
     audioUrl: previewAudioUrl,
     audioName: loadedAudioFileName,
     startTick: previewSettings.startFrom === 'start' ? 0 : Math.floor(getCurrentJudgeTick()),
-    leadInTicks: PREVIEW_LEAD_IN_TICKS,
+    leadInTicks: getPreviewLeadInTicks(),
     settings: getPreviewGameSettings()
   };
 }
@@ -163,7 +172,24 @@ function restartPreview() {
   previewLastTick = null;
   setPreviewPaused(false);
   setPreviewStatus(previewModeText());
+  lastPreviewRequest.settings.speedPercent = previewSettings.speedPercent; // 途中で変えた速さのまま始める
+  lastPreviewRequest.leadInTicks = getPreviewLeadInTicks();
   sendPreviewRequest(lastPreviewRequest);
+}
+
+// ===== 再生速度 =====
+function setPreviewSpeed(percent) {
+  setPreviewSetting('speedPercent', percent);
+  if (pendingPreviewRequest) pendingPreviewRequest.settings.speedPercent = percent; // まだ送っていない指示
+  else if (unityInstance && unityReady) unityInstance.SendMessage('PreviewBridge', 'SetPreviewSpeed', String(percent));
+  document.getElementById('previewCanvas').focus(); // テストプレイのキーをゲームに届ける
+}
+
+function renderPreviewSpeed() {
+  const supported = !!(previewManifest && previewManifest.playbackSpeed);
+  document.getElementById('previewSpeedButtons').innerHTML = getPreviewSettingDef('speedPercent').options.map(([v, text]) =>
+    `<button type="button" class="${v === (supported ? previewSettings.speedPercent : 100) ? 'active' : ''}" ${supported ? '' : 'disabled'}
+      onclick="setPreviewSpeed(${v})">${text}</button>`).join('');
 }
 
 // 一時停止と再開。ゲームはシーンを読み直すと動き出すので、始め直すときは止めていない状態に戻す
@@ -279,6 +305,7 @@ function showPreviewOverlay() {
   previewOpen = true;
   hidePreviewMessage();
   setPreviewBarNumber(null);
+  renderPreviewSpeed();
   document.getElementById('preview-overlay').classList.add('open');
   document.getElementById('previewCanvas').focus();
 }

@@ -25,10 +25,11 @@ function setNoteWidth(value) {
 
 // ===== 配置 =====
 // 同じ位置に重なるノーツは増やさず、いまあるノーツを選ぶ（線と線の間を連打しても重ならない）
+// 戻り値は置いたノーツ。置かなかったときは null
 function placeNote(type, lane, tick) {
   if (type === 'mid' || type === 'mid_nojudge') {
     placeMid(lane, tick, type === 'mid_nojudge');
-    return;
+    return null;
   }
 
   const width = noteWidth;
@@ -54,7 +55,7 @@ function placeNote(type, lane, tick) {
     selectedInfoList = [{ note: existing, mode: 'part', part: existing.type === 'slide' ? 'start' : 'body' }];
     if (!isLineNote(existing) && getNoteHead(existing).lane !== left) showNotification('同じ位置のノーツと重なるため置けません');
     draw();
-    return;
+    return null;
   }
 
   saveState();
@@ -62,6 +63,7 @@ function placeNote(type, lane, tick) {
   invalidateBpmCache();
   selectedInfoList = [{ note, mode: 'part', part: type === 'slide' ? 'start' : 'body' }];
   draw();
+  return note;
 }
 
 function placeMid(lane, tick, noJudge) {
