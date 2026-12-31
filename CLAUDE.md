@@ -43,7 +43,8 @@
   - ゲームに渡す設定は `getPreviewGameSettings()`（`mode` / `speedPercent` / `hiSpeed` / `songOffsetMs` / `judgeOffsetMs` / `display` / `input`。`input.retryKey` はやり直しのキー Shift+R）。保存の形（`previewSettings`）とは分けておく
   - テストプレイのキー: 32 レーンを分割数（4 / 8 / 16。32 を割り切れる数だけ）で均等に分け、左から 1 キーずつ受け持つ。キーは `KeyboardEvent.code` で分割数ごとに保存。Esc と F キーは割り当てない（F キーはゲームの運営用）。キーの入力待ち中は `settings.js` の keydown（capture）だけが受け取る
   - ゲームとのやりとり（`PreviewBridge` の `StartPreview` / `StopPreview` / `SetPreviewSpeed`、ゲームからの `window.kyurithmPreview.onEvent`、`preview/manifest.json` の形）は `js/preview.js` の先頭に書いてある。変えたらゲーム側も直す
-- プレビュー（WebGL 版）の更新: Unity で書き出した `preview.zip` を、GitHub の Releases で新しいリリースに付けて公開するだけ。WebGL のファイルは git に入れない
+- プレビュー（WebGL 版）の更新: Unity で書き出した `preview.zip` を、GitHub の Releases で新しいリリースに付けて公開する。WebGL のファイルは git に入れない
+  - すでに公開したコミットのままリリースすると、Actions は成功してもサイトが差し替わらない（GitHub Pages が同じコミットの公開を新しいものとして扱わないため）。リリースしてから main に何かプッシュする。公開後は `preview/manifest.json` の `version` で確かめる
 
 ## ゲームと合わせておくもの
 
